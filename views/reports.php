@@ -1,4 +1,4 @@
-<section id="reports" class="view">
+<section id="reports" class="view" hidden>
 <div class="mb-6"><h1 class="text-3xl font-black">Reports & Analytics</h1><p class="text-slate-500">Track which scholarship programs are mainly availed and how assignments change over time.</p></div>
 <?php if ($canManageRecords): ?>
 <a href="report-archive" class="mb-5 inline-block rounded-xl bg-dyci-blue px-4 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Generate or open archived reports</a>

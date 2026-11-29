@@ -1,4 +1,4 @@
-<section id="testing" class="view">
+<section id="testing" class="view" hidden>
     <div class="mb-6">
         <h1 class="text-balance text-3xl font-black">Testing</h1>
         <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">A simple interaction check for the workspace.</p>

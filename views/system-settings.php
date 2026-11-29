@@ -1,4 +1,4 @@
-<section id="system-settings" class="view">
+<section id="system-settings" class="view" hidden>
     <h1 class="mb-6 text-balance text-3xl font-black">System Settings</h1>
     <div class="mb-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <h2 class="text-lg font-bold">Workspace and academic defaults</h2>

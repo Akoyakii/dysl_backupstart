@@ -13,7 +13,7 @@ try {
 $moreBackups = count($backupList) > 15;
 $backupList = array_slice($backupList, 0, 15);
 ?>
-<section id="settings" class="view">
+<section id="settings" class="view" hidden>
     <h1 class="mb-6 text-balance text-3xl font-black">Settings &amp; Administration</h1>
     <?php if (false): ?><div class="mb-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <h2 class="text-lg font-bold">System settings</h2>

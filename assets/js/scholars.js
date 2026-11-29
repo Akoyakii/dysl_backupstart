@@ -74,6 +74,7 @@ function renderScholars(){
     });
     
     const canEdit = Boolean(document.getElementById("scholarForm"));
+    document.getElementById("scholarMatchCount").textContent = `${matches.length} of ${scholars.length} records`;
     const page = tablePage("scholarPagination", matches, [query, status, semester, year, department, selectedScholarship, sort, order], renderScholars);
     document.getElementById("scholarRows").innerHTML = page.map(({scholar: s, year, semester}) => {
         let names = scholarshipNames(s);
@@ -285,6 +286,18 @@ function renderViewTermTabs(student, history, activeYear = null, activeTerm = nu
     details.innerHTML = `<div class="space-y-3 text-sm"><div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800"><span>External: <b>${escapeHtml(external.join(", ") || "—")}</b></span><span class="rounded-md bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">✓ ${escapeHtml(status)}</span></div><div class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-4"><span class="text-slate-500">Grant Provider / Agency:</span><b class="text-right">—</b></div><div class="flex justify-between gap-4"><span class="text-slate-500">Grant Reference Code:</span><b class="text-right">—</b></div><div class="flex justify-between gap-4"><span class="text-slate-500">Coverage:</span><b class="text-right">—</b></div></div></div><div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center justify-between gap-3"><span>Internal: <b>${escapeHtml(internal.join(", ") || "—")}</b></span>${internal.length ? `<span class="rounded-md bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">Internal award</span>` : ""}</div></div><div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center justify-between gap-3"><span>Amount</span><b class="tabular-nums">${escapeHtml(amount)}</b></div><div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800"><span class="text-slate-500">Authorization:</span><b class="text-emerald-700 dark:text-emerald-300">${status === "Approved" ? "● Disbursement Authorized" : "—"}</b></div></div></div>`;
     if (!external.length) details.firstElementChild?.firstElementChild?.classList.add("hidden");
     if (!internal.length) details.firstElementChild?.children[1]?.classList.add("hidden");
+    const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry[3]]));
+    const firstRecorded = name => history.filter(row => row.year && row.semester && row.scholarships?.includes(name))
+        .sort((a, b) => a.year.localeCompare(b.year) || (order[a.semester] || 99) - (order[b.semester] || 99))[0];
+    if (names.length) details.insertAdjacentHTML("beforeend", `<div class="rounded-2xl border bg-white p-4 text-sm dark:border-slate-700 dark:bg-slate-900">
+        <h3 class="font-bold">Scholarship history and coverage</h3>
+        <ul class="mt-2 space-y-3">${names.map(name => {
+            const first = firstRecorded(name);
+            const term = first ? `${first.year} · ${first.semester}` : "Term unavailable";
+            const fees = String(catalog.get(name) || "").split(/\s*[,·+]\s*/).filter(Boolean);
+            return `<li><b>${escapeHtml(name)}</b><div class="text-slate-500">First recorded: ${escapeHtml(term)}</div>
+                <div>Coverage: ${escapeHtml(fees.join(" · ") || "Not recorded")}</div></li>`;
+        }).join("")}</ul></div>`);
     yearBox.querySelectorAll("[data-view-term-year]").forEach(button => button.addEventListener("click", () => renderViewTermTabs(student, history, button.dataset.viewTermYear, null)));
     semesterBox.querySelectorAll("[data-view-term-semester]").forEach(button => button.addEventListener("click", () => {
         renderViewTermTabs(student, history, selectedYear, button.dataset.viewTermSemester);

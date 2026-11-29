@@ -250,6 +250,31 @@ function renderScholarshipUsageDetails(usageEntries = scholarshipUsageEntries(ge
         </button>`).join("") : `<p class="text-sm text-slate-600 dark:text-slate-300">${query || category ? "No scholarships match your search and category." : "No scholarship records match the selected filters."}</p>`;
 }
 
+function renderCollegeWaivers(rows, selectedScholarship) {
+    const students = new Map(scholars.map(student => [student.id, student]));
+    const colleges = new Map();
+    let total = 0;
+    for (const row of rows) {
+        const student = students.get(row.id);
+        const status = row.status || (student && normalizeSchoolYear(student.period) === normalizeSchoolYear(row.year)
+            && student.semester === row.semester ? student.status : "");
+        const amount = Number(row.waivedAmount);
+        if (status !== "Approved" || !Number.isFinite(amount) || amount <= 0 ||
+            !row.scholarships?.some(name => ["TES", "TDP"].includes(name) && (!selectedScholarship || name === selectedScholarship))) continue;
+        const college = (row.course || student?.course || "").split(/\s*[·•]\s*/)[0].trim() || "Unknown college";
+        const cents = Math.round(amount * 100);
+        colleges.set(college, (colleges.get(college) || 0) + cents);
+        total += cents;
+    }
+    const peso = new Intl.NumberFormat("en-PH", {style: "currency", currency: "PHP"});
+    document.getElementById("collegeWaiverTotal").textContent = `Total: ${peso.format(total / 100)}`;
+    document.getElementById("collegeWaiverRows").innerHTML = [...colleges].sort((a, b) => b[1] - a[1])
+        .map(([college, cents]) => `<tr class="border-t dark:border-slate-700"><th scope="row" class="py-2 font-medium">${escapeHtml(college)}</th>
+            <td class="text-right tabular-nums">${peso.format(cents / 100)}</td>
+            <td class="text-right tabular-nums">${(cents / total * 100).toFixed(1)}%</td></tr>`).join("")
+        || '<tr><td colspan="3" class="py-3 text-slate-500">No approved waivers with recorded amounts match these filters.</td></tr>';
+}
+
 function renderAnalytics(){
     const rows = getFilteredHistory(), selectedScholarship = document.getElementById("analyticsScholarship")?.value || "";
     const dark = document.documentElement.classList.contains("dark");
@@ -268,6 +293,7 @@ function renderAnalytics(){
     document.getElementById("reportActivityCount").textContent = years.length;
     
     renderScholarshipUsageDetails(usageEntries);
+    renderCollegeWaivers(rows, selectedScholarship);
 
     const topUsage = usageEntries.slice(0, 8);
     const usageSummary = document.getElementById("scholarshipUsageSummary");
@@ -317,15 +343,26 @@ function renderAnalytics(){
     
     // Line Chart
     const lineCtx = document.getElementById("scholarshipLineChart")?.getContext("2d");
+    const terms = ["1st Semester", "2nd Semester", "Summer"];
+    const trend = new Map();
+    for (const row of rows) {
+        const label = [row.year, row.semester].filter(Boolean).join(" · ");
+        const count = (row.scholarships || []).filter(name => !selectedScholarship || name === selectedScholarship).length;
+        trend.set(label, (trend.get(label) || 0) + count);
+    }
+    const periods = [...trend.keys()].sort((a, b) => {
+        const [yearA, termA] = a.split(" · "), [yearB, termB] = b.split(" · ");
+        return yearA.localeCompare(yearB) || terms.indexOf(termA) - terms.indexOf(termB);
+    });
     if(scholarshipLineChart) scholarshipLineChart.destroy();
     scholarshipLineChart = null;
-    if(lineCtx && years.length && typeof Chart !== "undefined") scholarshipLineChart = new Chart(lineCtx, {
+    if(lineCtx && periods.length && typeof Chart !== "undefined") scholarshipLineChart = new Chart(lineCtx, {
         type:"line", 
         data:{
-            labels:years, 
+            labels:periods,
             datasets:[{
                 label:"Availments", 
-                data:years.map(y => rows.filter(r => r.year === y).reduce((n,r) => n + r.scholarships.filter(s => !selectedScholarship || s === selectedScholarship).length, 0)), 
+                data:periods.map(period => trend.get(period)),
                 tension:.3, fill:false, borderWidth:3, pointRadius:4, borderColor:'#F4B925', backgroundColor:'#F4B925'
             }]
         }, 

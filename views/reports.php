@@ -56,7 +56,16 @@
     <p id="scholarshipUsageSummary" class="mt-1 text-xs text-slate-600 dark:text-slate-400"></p>
     <div id="scholarshipUsagePlot" class="relative mt-4 h-72" hidden><canvas id="scholarshipPieChart"></canvas></div>
 </div>
-<div class="rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><b>Scholarship Availments Over Time</b><p class="mt-1 text-xs text-slate-500">Filtered assignment count by school year.</p><div class="chart-wrap mt-4"><canvas id="scholarshipLineChart"></canvas></div></div>
+<div class="rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><b>Scholarship Availments Over Time</b><p class="mt-1 text-xs text-slate-500">Filtered assignment counts by school year and semester.</p><div class="chart-wrap mt-4"><canvas id="scholarshipLineChart"></canvas></div></div>
+<div class="min-w-0 rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
+    <h2 class="font-bold">DYCI recorded waivers by college</h2>
+    <p class="mt-1 text-xs text-slate-500">Approved recorded TES and TDP waivers. Percentages show each college’s share of recorded waivers.</p>
+    <p id="collegeWaiverTotal" class="mt-4 text-sm font-bold tabular-nums"></p>
+    <div class="mt-3 overflow-x-auto"><table class="w-full text-left text-sm">
+        <thead><tr><th scope="col">College</th><th scope="col" class="text-right">Waived amount</th><th scope="col" class="text-right">Share</th></tr></thead>
+        <tbody id="collegeWaiverRows"></tbody>
+    </table></div>
+</div>
 <div class="min-w-0 rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
     <h2 class="font-bold">Trends by Department</h2>
     <p id="departmentTrendSummary" class="mt-1 text-xs text-slate-600 dark:text-slate-400"></p>

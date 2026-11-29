@@ -1,4 +1,4 @@
-<section id="scholars" class="view" hidden>
+<section id="scholars" class="view" hidden style="display:none">
 <div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end"><h1 class="text-balance text-3xl font-black">Student scholarship records</h1><?php if ($canManageRecords): ?><button type="button" data-click="openModal" title="Create a student record and assign scholarships" class="rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Add scholar</button><?php endif; ?></div>
 <div class="mb-5 rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
     <div class="flex flex-wrap items-end gap-3"><label for="search" class="min-w-0 flex-1 text-sm font-semibold">Search student records

@@ -1,4 +1,4 @@
-<section id="activity" class="view" hidden>
+<section id="activity" class="view" hidden style="display:none">
     <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
         <h1 class="text-3xl font-black">Audit Logs</h1>
         <span id="auditDatabaseStatus" role="status" class="rounded-full border px-3 py-1 text-sm font-semibold">Database status pending</span>

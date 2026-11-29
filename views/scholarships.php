@@ -1,4 +1,4 @@
-<section id="scholarships" class="view" hidden>
+<section id="scholarships" class="view" hidden style="display:none">
 <div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
 <div><h1 class="text-3xl font-black">Scholarship Library</h1><p class="text-slate-500">Complete reference list of scholarship and discount programs available to students.</p></div>
 <div class="text-sm font-semibold tabular-nums text-slate-600 dark:text-slate-300"><span id="scholarshipCount">0</span> programs</div>

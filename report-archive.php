@@ -29,19 +29,21 @@ try {
         $type = $_POST['type'] ?? '';
         $year = $_POST['year'] ?? '';
         $semester = $_POST['semester'] ?? '';
+        $college = $_POST['college'] ?? '';
         if (!$isAdmin && $type === 'activity-history') {
             stopRequest(403, 'Audit logs require administrator access.');
         }
         $customTerms = array_column(availableSemesters($db), 'semester');
         $allTerms = array_values(array_unique([...SCHOLAR_SEMESTERS, ...$customTerms]));
         if (!is_string($type) || !isset(REPORT_TITLES[$type]) || !is_string($year) || strlen($year) > 64 ||
-            !is_string($semester) || ($semester !== '' && !in_array($semester, $allTerms, true))) {
+            !is_string($semester) || ($semester !== '' && !in_array($semester, $allTerms, true)) ||
+            !is_string($college) || strlen($college) > 1024) {
             stopRequest(400, 'Choose valid report filters.');
         }
         session_write_close();
         $records = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
-        $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester);
+        $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college);
         $db->beginTransaction();
         $insert = $db->prepare('INSERT INTO report_archive (report_type, generated_by, generated_at, payload)
             VALUES (?, ?, UTC_TIMESTAMP(), ?)');
@@ -146,14 +148,17 @@ try {
     $hasOlder = count($archives) > 15;
     $archives = array_slice($archives, 0, 15);
     $years = [];
+    $collegeOptions = [];
     foreach ($previewRecords ?? readRecords($db, false) as $kind => $rows) {
         if ($kind === 'activities') continue;
         foreach ($rows as $row) {
             $year = canonicalReportYear($row['year'] ?? $row['period'] ?? '');
             if ($year !== '') $years[$year] = true;
+            if (!empty($row['course'])) $collegeOptions[reportCollege($row['course'])] = true;
         }
     }
     krsort($years, SORT_NATURAL);
+    ksort($collegeOptions, SORT_NATURAL | SORT_FLAG_CASE);
     $allSemesters = array_values(array_unique([...SCHOLAR_SEMESTERS, ...array_column(availableSemesters($db), 'semester')]));
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
@@ -191,13 +196,13 @@ require __DIR__ . '/config.php';
     </div>
     <section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 class="font-bold">Generate a report</h2>
-        <p class="mt-1 text-sm text-slate-600">Each report saves a copy of its results. School year and semester apply to academic reports.</p>
+        <p class="mt-1 text-sm text-slate-600">Each report saves a copy of its results. School year, semester, and college apply to academic reports.</p>
         <form method="post" action="report-archive" class="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
                 <select name="type" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     <?php foreach ($reportTitles as $key => $label): ?>
-                        <option value="<?= reportText($key) ?>"><?= reportText($label) ?></option>
+                        <option value="<?= reportText($key) ?>"<?= $key === ($selected['report_type'] ?? $type ?? '') ? ' selected' : '' ?>><?= reportText($label) ?></option>
                     <?php endforeach; ?>
                 </select>
             </label>
@@ -213,6 +218,12 @@ require __DIR__ . '/config.php';
                     <?php foreach ($allSemesters as $term): ?><option><?= reportText($term) ?></option><?php endforeach; ?>
                 </select>
             </label>
+            <label class="text-sm font-semibold">College / department
+                <select name="college" class="mt-1 block w-full rounded-xl border px-3 py-2">
+                    <option value="">All colleges</option>
+                    <?php foreach (array_keys($collegeOptions) as $option): ?><option><?= reportText($option) ?></option><?php endforeach; ?>
+                </select>
+            </label>
             <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Generate report</button>
         </form>
     </section>
@@ -226,7 +237,7 @@ require __DIR__ . '/config.php';
                     <?php else: ?>
                         <p class="mt-1 text-sm text-slate-600">Live preview. The CSV uses the latest data at download time.</p>
                     <?php endif; ?>
-                    <p class="text-sm text-slate-600"><?= reportText($snapshot['year'] ?: 'All school years') ?> · <?= reportText($snapshot['semester'] ?: 'All semesters') ?> · <?= count($snapshot['rows']) ?> rows</p>
+                    <p class="text-sm text-slate-600"><?= reportText($snapshot['year'] ?: 'All school years') ?> · <?= reportText($snapshot['semester'] ?: 'All semesters') ?> · <?= reportText(($snapshot['college'] ?? '') ?: 'All colleges') ?> · <?= count($snapshot['rows']) ?> rows</p>
                 </div>
                 <button type="button" data-export-url="<?= reportText($downloadUrl) ?>" data-export-title="<?= reportText($title) ?>"
                     data-export-fields="<?= reportText(json_encode($snapshot['columns'], JSON_THROW_ON_ERROR)) ?>"

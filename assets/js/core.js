@@ -63,6 +63,10 @@ function bindRecordControls() {
             saveViewEdit,
             dashboardCardNav: (_event, button) => dashboardCardNav(button.dataset.target, button.dataset.filter),
             closeDashboardChartDetails: () => document.getElementById("dashboardChartDialog")?.close(),
+            testingCongrats: () => {
+                const placeholder = document.getElementById("testingPlaceholder");
+                if (placeholder) placeholder.textContent = "Congrats";
+            },
             toggleAcademicItem: (_event, button) => toggleAcademicItem(button.dataset.kind, button.dataset.id, button.dataset.disabled === "true"),
             deleteAcademicItem: (_event, button) => deleteAcademicItem(button.dataset.kind, button.dataset.id),
             setScholarshipView: (_event, button) => setScholarshipView(button.dataset.mode),

@@ -35,13 +35,24 @@ function updateSelectOptions(id, label, values) {
     return select.value;
 }
 
+const scholarFilterDefaults = {
+    scholarYear: "", scholarSemester: "", scholarDepartment: "", scholarshipFilter: "",
+    filter: "All Status", scholarSort: "updated", scholarOrder: "desc"
+};
+const scholarFilterStorageKey = "scholarhub_record_filters";
+let scholarFiltersRestored = false;
+
+function saveScholarFilters() {
+    const filters = Object.fromEntries(Object.keys(scholarFilterDefaults)
+        .map(id => [id, document.getElementById(id).value]));
+    try { localStorage.setItem(scholarFilterStorageKey, JSON.stringify(filters)); } catch {}
+}
+
+document.getElementById("scholarFiltersDialog")?.addEventListener("change", () => saveScholarFilters());
+
 function renderScholars(){
     if (!recordsUpdatedAt && document.getElementById("scholarRows").hasAttribute("aria-busy")) return;
     const query = (document.getElementById("search")?.value || "").trim().toLowerCase();
-    const status = document.getElementById("filter")?.value || "All Status";
-    const semester = document.getElementById("scholarSemester")?.value || "";
-    const sort = document.getElementById("scholarSort")?.value || "name";
-    const order = document.getElementById("scholarOrder")?.value || "asc";
     const historyById = new Map();
     for (const record of discountHistory) {
         if (!historyById.has(record.id)) historyById.set(record.id, []);
@@ -54,10 +65,27 @@ function renderScholars(){
     }));
     const years = [...new Set(entries.map(entry => entry.year).filter(Boolean))].sort().reverse();
     const departments = [...new Set(entries.map(entry => entry.department).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const year = updateSelectOptions("scholarYear", "All school years", years);
-    const department = updateSelectOptions("scholarDepartment", "All colleges / departments", departments);
+    updateSelectOptions("scholarYear", "All school years", years);
+    updateSelectOptions("scholarDepartment", "All colleges / departments", departments);
     const scholarshipOptions = [...new Set(entries.flatMap(entry => scholarshipNames(entry.scholar)))].sort((a, b) => a.localeCompare(b));
-    const selectedScholarship = updateSelectOptions("scholarshipFilter", "All scholarships", scholarshipOptions);
+    updateSelectOptions("scholarshipFilter", "All scholarships", scholarshipOptions);
+    if (!scholarFiltersRestored && recordsUpdatedAt) {
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem(scholarFilterStorageKey)); } catch {}
+        for (const [id, fallback] of Object.entries(scholarFilterDefaults)) {
+            const select = document.getElementById(id);
+            const value = saved?.[id];
+            select.value = Array.from(select.options).some(option => option.value === value) ? value : fallback;
+        }
+        scholarFiltersRestored = true;
+    }
+    const year = document.getElementById("scholarYear").value;
+    const department = document.getElementById("scholarDepartment").value;
+    const selectedScholarship = document.getElementById("scholarshipFilter").value;
+    const status = document.getElementById("filter").value;
+    const semester = document.getElementById("scholarSemester").value;
+    const sort = document.getElementById("scholarSort").value;
+    const order = document.getElementById("scholarOrder").value;
     const matches = entries.filter(entry =>
         (!year || entry.year === year) && (!semester || entry.semester === semester) &&
         (!department || entry.department === department) &&
@@ -74,8 +102,10 @@ function renderScholars(){
     });
     
     const canEdit = Boolean(document.getElementById("scholarForm"));
-    document.getElementById("scholarMatchCount").textContent = `${matches.length} of ${scholars.length} records`;
     const page = tablePage("scholarPagination", matches, [query, status, semester, year, department, selectedScholarship, sort, order], renderScholars);
+    const count = document.getElementById("scholarMatchCount");
+    count.hidden = !document.getElementById("scholarPagination").hidden;
+    count.textContent = `Showing ${page.length} of ${matches.length} matching records`;
     document.getElementById("scholarRows").innerHTML = page.map(({scholar: s, year, semester}) => {
         let names = scholarshipNames(s);
         
@@ -97,10 +127,8 @@ function openScholarFilters() {
 }
 
 function resetScholarFilters() {
-    ["scholarYear", "scholarSemester", "scholarDepartment", "scholarshipFilter"].forEach(id => { const control = document.getElementById(id); if (control) control.value = ""; });
-    const status = document.getElementById("filter"); if (status) status.value = "All Status";
-    const sort = document.getElementById("scholarSort"); if (sort) sort.value = "name";
-    const order = document.getElementById("scholarOrder"); if (order) order.value = "asc";
+    for (const [id, value] of Object.entries(scholarFilterDefaults)) document.getElementById(id).value = value;
+    saveScholarFilters();
     renderScholars();
 }
 

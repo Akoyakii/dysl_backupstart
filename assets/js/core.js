@@ -64,6 +64,10 @@ function bindRecordControls() {
             saveViewEdit,
             dashboardCardNav: (_event, button) => dashboardCardNav(button.dataset.target, button.dataset.filter),
             closeDashboardChartDetails: () => document.getElementById("dashboardChartDialog")?.close(),
+            testingCongrats: () => {
+                const placeholder = document.getElementById("testingPlaceholder");
+                if (placeholder) placeholder.textContent = "Congrats";
+            },
             toggleAcademicItem: (_event, button) => toggleAcademicItem(button.dataset.kind, button.dataset.id, button.dataset.disabled === "true"),
             deleteAcademicItem: (_event, button) => deleteAcademicItem(button.dataset.kind, button.dataset.id),
             setScholarshipView: (_event, button) => setScholarshipView(button.dataset.mode),
@@ -311,8 +315,11 @@ async function submitScholar(e) {
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => go(b.dataset.view)));
 
 function go(v){
-    document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
-    document.getElementById(v).classList.add("active");
+    const target = document.getElementById(v);
+    if (!target || !target.classList.contains("view")) return;
+    document.querySelectorAll(".view").forEach(x => { x.classList.remove("active"); x.hidden = x !== target; });
+    target.classList.add("active");
+    target.hidden = false;
     document.querySelectorAll(".nav").forEach(x => x.classList.toggle("active", x.dataset.view === v));
     document.getElementById("pageTitle").textContent = titles[v];
     if (v === "scholars" && !document.getElementById("scholarRows").hasAttribute("aria-busy")) renderScholars();

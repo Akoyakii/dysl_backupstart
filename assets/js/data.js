@@ -174,7 +174,6 @@ const titles = {
     scholars:"Student Scholars", 
     scholarships:"Scholarship Library", 
     reports:"Reports & Records", 
-    testing:"Testing",
     activity:"Audit Logs",
     settings:"Settings"
 };

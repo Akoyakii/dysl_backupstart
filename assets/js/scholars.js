@@ -279,25 +279,36 @@ function renderViewTermTabs(student, history, activeYear = null, activeTerm = nu
     semesterBox.innerHTML = terms.length ? terms.map(term => `<button type="button" class="rounded-lg border px-4 py-1.5 text-xs font-bold ${term === selectedTerm ? "bg-dyci-blue text-white" : ""}" data-view-term-semester="${escapeHtml(term)}">${escapeHtml(term.replace(/\s+Semester$/i, ""))}</button>`).join("") : "";
     const record = history.find(row => row.year === selectedYear && row.semester === selectedTerm);
     const names = record?.scholarships || scholarshipNames(student);
-    const external = names.filter(name => ["TES", "TDP"].includes(name));
-    const internal = names.filter(name => !external.includes(name) && !/^(District|Provincial|International)/i.test(name));
-    const amount = record?.waivedAmount != null ? "₱" + Number(record.waivedAmount).toLocaleString("en-PH", {minimumFractionDigits: 2}) : "—";
+    const amount = record?.waivedAmount != null ? new Intl.NumberFormat("en-PH", {
+        style: "currency", currency: "PHP"
+    }).format(record.waivedAmount) : "—";
     const status = record?.status || student.status || "—";
-    details.innerHTML = `<div class="space-y-3 text-sm"><div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800"><span>External: <b>${escapeHtml(external.join(", ") || "—")}</b></span><span class="rounded-md bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">✓ ${escapeHtml(status)}</span></div><div class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-4"><span class="text-slate-500">Grant Provider / Agency:</span><b class="text-right">—</b></div><div class="flex justify-between gap-4"><span class="text-slate-500">Grant Reference Code:</span><b class="text-right">—</b></div><div class="flex justify-between gap-4"><span class="text-slate-500">Coverage:</span><b class="text-right">—</b></div></div></div><div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center justify-between gap-3"><span>Internal: <b>${escapeHtml(internal.join(", ") || "—")}</b></span>${internal.length ? `<span class="rounded-md bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">Internal award</span>` : ""}</div></div><div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center justify-between gap-3"><span>Amount</span><b class="tabular-nums">${escapeHtml(amount)}</b></div><div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800"><span class="text-slate-500">Authorization:</span><b class="text-emerald-700 dark:text-emerald-300">${status === "Approved" ? "● Disbursement Authorized" : "—"}</b></div></div></div>`;
-    if (!external.length) details.firstElementChild?.firstElementChild?.classList.add("hidden");
-    if (!internal.length) details.firstElementChild?.children[1]?.classList.add("hidden");
     const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry[3]]));
-    const firstRecorded = name => history.filter(row => row.year && row.semester && row.scholarships?.includes(name))
-        .sort((a, b) => a.year.localeCompare(b.year) || (order[a.semester] || 99) - (order[b.semester] || 99))[0];
-    if (names.length) details.insertAdjacentHTML("beforeend", `<div class="rounded-2xl border bg-white p-4 text-sm dark:border-slate-700 dark:bg-slate-900">
-        <h3 class="font-bold">Scholarship history and coverage</h3>
-        <ul class="mt-2 space-y-3">${names.map(name => {
-            const first = firstRecorded(name);
-            const term = first ? `${first.year} · ${first.semester}` : "Term unavailable";
-            const fees = String(catalog.get(name) || "").split(/\s*[,·+]\s*/).filter(Boolean);
-            return `<li><b>${escapeHtml(name)}</b><div class="text-slate-500">First recorded: ${escapeHtml(term)}</div>
-                <div>Coverage: ${escapeHtml(fees.join(" · ") || "Not recorded")}</div></li>`;
-        }).join("")}</ul></div>`);
+    const awards = names.map(name => {
+        const first = history.filter(row => row.year && row.semester && row.scholarships?.includes(name))
+            .sort((a, b) => a.year.localeCompare(b.year) || (order[a.semester] || 99) - (order[b.semester] || 99))[0];
+        const term = first ? `${first.year} · ${first.semester}` : "Term unavailable";
+        const type = ["TES", "TDP"].includes(name) ? "External"
+            : /^(District|Provincial|International)/i.test(name) ? "Athletic" : "Internal";
+        const fees = String(catalog.get(name) || "").split(/\s*[,·+]\s*/).filter(Boolean);
+        return `<li>
+            <span class="text-slate-500">${type}:</span> <b>${escapeHtml(name)}</b>
+            <div class="mt-1 text-xs text-slate-500">First recorded: ${escapeHtml(term)}</div>
+            <div class="mt-1 text-xs">Coverage: ${escapeHtml(fees.join(" · ") || "Not recorded")}</div>
+        </li>`;
+    }).join("");
+    details.innerHTML = `<div class="rounded-2xl border bg-white p-4 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div class="flex items-center justify-between gap-3">
+            <h3 class="font-bold">Scholarship summary</h3>
+            <span class="text-xs font-semibold">${escapeHtml(status)}</span>
+        </div>
+        ${awards ? `<ul class="mt-3 space-y-3">${awards}</ul>` : '<p class="mt-3 text-slate-500">No scholarships recorded for this term.</p>'}
+        <dl class="mt-3 space-y-2 border-t pt-3 text-xs dark:border-slate-700">
+            <div class="flex justify-between gap-3"><dt>Amount waived</dt><dd class="font-bold tabular-nums">${escapeHtml(amount)}</dd></div>
+            ${status === "Approved" && names.some(name => ["TES", "TDP"].includes(name))
+                ? '<div class="flex justify-between gap-3"><dt>Authorization</dt><dd class="font-semibold text-emerald-700 dark:text-emerald-300">Disbursement authorized</dd></div>' : ""}
+        </dl>
+    </div>`;
     yearBox.querySelectorAll("[data-view-term-year]").forEach(button => button.addEventListener("click", () => renderViewTermTabs(student, history, button.dataset.viewTermYear, null)));
     semesterBox.querySelectorAll("[data-view-term-semester]").forEach(button => button.addEventListener("click", () => {
         renderViewTermTabs(student, history, selectedYear, button.dataset.viewTermSemester);

@@ -82,7 +82,7 @@ require __DIR__ . '/config.php';
         bindRecordControls();
         const initialView = [...document.querySelectorAll("#sidebar [data-view]")]
             .find(button => "#" + button.dataset.view === location.hash);
-        if (initialView) go(initialView.dataset.view);
+        go(initialView?.dataset.view || "dashboard");
         renderScholarships();
         loadDatabaseRecords();
     </script>

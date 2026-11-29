@@ -30,6 +30,8 @@ try {
         $year = $_POST['year'] ?? '';
         $semester = $_POST['semester'] ?? '';
         $college = $_POST['college'] ?? '';
+        $groupBy = 'college-semester';
+        $metrics = [];
         if (!$isAdmin && $type === 'activity-history') {
             stopRequest(403, 'Audit logs require administrator access.');
         }
@@ -40,10 +42,28 @@ try {
             !is_string($college) || strlen($college) > 1024) {
             stopRequest(400, 'Choose valid report filters.');
         }
+        if ($type === 'college-semester-summary') {
+            $groupBy = $_POST['group_by'] ?? 'college-semester';
+            $metrics = $_POST['metrics'] ?? [];
+            if (!is_string($groupBy) || !isset(SUMMARY_GROUPS[$groupBy]) || !is_array($metrics) || !$metrics ||
+                count($metrics) > count(SUMMARY_METRICS)) {
+                stopRequest(400, 'Choose a valid grouping and at least one summary column.');
+            }
+            foreach ($metrics as $metric) {
+                if (!is_string($metric) || !isset(SUMMARY_METRICS[$metric])) {
+                    stopRequest(400, 'Choose valid summary columns.');
+                }
+            }
+            $metrics = array_values(array_unique($metrics));
+        }
         session_write_close();
         $records = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
-        $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college);
+        $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college, $groupBy, $metrics);
+        if ($type === 'college-semester-summary') {
+            $snapshot['group_by'] = $groupBy;
+            $snapshot['metrics'] = $metrics;
+        }
         $db->beginTransaction();
         $insert = $db->prepare('INSERT INTO report_archive (report_type, generated_by, generated_at, payload)
             VALUES (?, ?, UTC_TIMESTAMP(), ?)');
@@ -209,21 +229,36 @@ require __DIR__ . '/config.php';
             <label class="text-sm font-semibold">School year
                 <select name="year" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     <option value="">All school years</option>
-                    <?php foreach (array_keys($years) as $year): ?><option><?= reportText($year) ?></option><?php endforeach; ?>
+                    <?php foreach (array_keys($years) as $year): ?><option<?= $year === ($snapshot['year'] ?? '') ? ' selected' : '' ?>><?= reportText($year) ?></option><?php endforeach; ?>
                 </select>
             </label>
             <label class="text-sm font-semibold">Semester
                 <select name="semester" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     <option value="">All semesters</option>
-                    <?php foreach ($allSemesters as $term): ?><option><?= reportText($term) ?></option><?php endforeach; ?>
+                    <?php foreach ($allSemesters as $term): ?><option<?= $term === ($snapshot['semester'] ?? '') ? ' selected' : '' ?>><?= reportText($term) ?></option><?php endforeach; ?>
                 </select>
             </label>
             <label class="text-sm font-semibold">College / department
                 <select name="college" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     <option value="">All colleges</option>
-                    <?php foreach (array_keys($collegeOptions) as $option): ?><option><?= reportText($option) ?></option><?php endforeach; ?>
+                    <?php foreach (array_keys($collegeOptions) as $option): ?><option<?= $option === ($snapshot['college'] ?? '') ? ' selected' : '' ?>><?= reportText($option) ?></option><?php endforeach; ?>
                 </select>
             </label>
+            <fieldset class="rounded-xl border p-4 sm:col-span-2 lg:col-span-4 dark:border-slate-700">
+                <legend class="px-2 text-sm font-semibold">College and Semester Summary options</legend>
+                <label class="block text-sm font-semibold">Group by
+                    <select name="group_by" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
+                        <?php foreach (['college-semester' => 'College and semester', 'semester' => 'Semester', 'college' => 'College', 'year' => 'School year', 'scholarship' => 'Scholarship', 'total' => 'Overall totals'] as $value => $label): ?>
+                            <option value="<?= reportText($value) ?>"<?= $value === ($snapshot['group_by'] ?? 'college-semester') ? ' selected' : '' ?>><?= reportText($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                    <?php foreach (SUMMARY_METRICS as $value => $label): ?>
+                        <label class="flex items-center gap-2"><input type="checkbox" name="metrics[]" value="<?= reportText($value) ?>"<?= in_array($value, $snapshot['metrics'] ?? array_keys(SUMMARY_METRICS), true) ? ' checked' : '' ?>><?= reportText($label) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
             <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Generate report</button>
         </form>
     </section>

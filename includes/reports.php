@@ -9,7 +9,21 @@ const REPORT_TITLES = [
     'requirement-report' => 'Requirement Report',
 ];
 
-function reportRows(string $report, array $records, array $audit): Generator
+const SUMMARY_GROUPS = [
+    'college-semester' => ['School year', 'Semester', 'College / department'],
+    'semester' => ['School year', 'Semester'],
+    'college' => ['College / department'],
+    'year' => ['School year'],
+    'scholarship' => ['Scholarship'],
+    'total' => [],
+];
+const SUMMARY_METRICS = [
+    'students' => 'Unique students',
+    'assignments' => 'Scholarship assignments',
+    'types' => 'Scholarship types',
+];
+
+function reportRows(string $report, array $records, array $audit, string $groupBy = 'college-semester', array $metrics = []): Generator
 {
     switch ($report) {
         case 'scholar-master-list':
@@ -36,22 +50,33 @@ function reportRows(string $report, array $records, array $audit): Generator
             }
             break;
         case 'college-semester-summary':
-            yield ['School year', 'Semester', 'College / department', 'Unique students', 'Scholarship assignments', 'Scholarship types'];
+            $metrics = $metrics ?: array_keys(SUMMARY_METRICS);
+            yield [...SUMMARY_GROUPS[$groupBy], ...array_map(static fn(string $metric): string => SUMMARY_METRICS[$metric], $metrics)];
             $scholars = array_column($records['scholars'], null, 'id');
             $groups = [];
             foreach ($records['discountHistory'] as $row) {
                 $college = reportCollege($row['course'] ?? $scholars[$row['id']]['course'] ?? '');
-                $key = json_encode([canonicalReportYear($row['year']), $row['semester'], $college], JSON_THROW_ON_ERROR);
+                $year = canonicalReportYear($row['year']);
                 foreach (array_unique($row['scholarships']) as $name) {
+                    $dimensions = match ($groupBy) {
+                        'semester' => [$year, $row['semester']],
+                        'college' => [$college],
+                        'year' => [$year],
+                        'scholarship' => [$name],
+                        'total' => [],
+                        default => [$year, $row['semester'], $college],
+                    };
+                    $key = json_encode($dimensions, JSON_THROW_ON_ERROR);
                     $groups[$key]['students'][$row['id']] = true;
-                    $groups[$key]['assignments'][$row['id']][$name] = true;
+                    $assignment = json_encode([$row['id'], $name, $year, $row['semester']], JSON_THROW_ON_ERROR);
+                    $groups[$key]['assignments'][$assignment] = true;
                     $groups[$key]['types'][$name] = true;
                 }
             }
             ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
             foreach ($groups as $key => $group) {
-                yield [...json_decode($key, true, 512, JSON_THROW_ON_ERROR), count($group['students']),
-                    array_sum(array_map('count', $group['assignments'])), count($group['types'])];
+                yield [...json_decode($key, true, 512, JSON_THROW_ON_ERROR),
+                    ...array_map(static fn(string $metric): int => count($group[$metric]), $metrics)];
             }
             break;
         case 'scholarship-types-summary':
@@ -178,7 +203,8 @@ function reportCollege(string $course): string
     return trim(preg_replace('/\s*[\x{00b7}\x{2022}\x{2013}\x{2014}-]\s*\d+(?:st|nd|rd|th)\s+Year\s*$/iu', '', $course)) ?: 'Unknown college';
 }
 
-function buildReportSnapshot(string $type, array $records, array $audit, string $year, string $semester, string $college = ''): array
+function buildReportSnapshot(string $type, array $records, array $audit, string $year, string $semester, string $college = '',
+    string $groupBy = 'college-semester', array $metrics = []): array
 {
     if ($type === 'activity-history') $college = '';
     if ($college !== '') {
@@ -219,7 +245,7 @@ function buildReportSnapshot(string $type, array $records, array $audit, string 
         });
     }
     if ($type === 'college-semester-summary') $records['scholars'] = $summaryScholars;
-    $rows = iterator_to_array(reportRows($type, $records, $audit), false);
+    $rows = iterator_to_array(reportRows($type, $records, $audit, $groupBy, $metrics), false);
     $columns = array_shift($rows);
     return ['year' => $year, 'semester' => $semester, 'college' => $college, 'columns' => $columns, 'rows' => $rows];
 }

@@ -22,6 +22,9 @@ try {
         stopRequest(429, 'Too many requests. Try again shortly.');
     }
 
+    $csrf = csrfToken();
+    $selected = $snapshot = null;
+    $isDraft = false;
     if ($method === 'POST') {
         if (!validCsrf($_POST['csrf'] ?? null)) {
             stopRequest(403, 'Reload the page and try again.');
@@ -32,6 +35,10 @@ try {
         $college = $_POST['college'] ?? '';
         $groupBy = 'college-semester';
         $metrics = [];
+        $scholarship = '';
+        $intent = $_POST['intent'] ?? 'save';
+        $draftPage = filter_var($_POST['preview_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
+        if (!in_array($intent, ['preview', 'save', 'export'], true)) stopRequest(400, 'Choose a valid report action.');
         if (!$isAdmin && $type === 'activity-history') {
             stopRequest(403, 'Audit logs require administrator access.');
         }
@@ -45,8 +52,9 @@ try {
         if ($type === 'college-semester-summary') {
             $groupBy = $_POST['group_by'] ?? 'college-semester';
             $metrics = $_POST['metrics'] ?? [];
+            $scholarship = $_POST['scholarship'] ?? '';
             if (!is_string($groupBy) || !isset(SUMMARY_GROUPS[$groupBy]) || !is_array($metrics) || !$metrics ||
-                count($metrics) > count(SUMMARY_METRICS)) {
+                count($metrics) > count(SUMMARY_METRICS) || !is_string($scholarship) || strlen($scholarship) > 1024) {
                 stopRequest(400, 'Choose a valid grouping and at least one summary column.');
             }
             foreach ($metrics as $metric) {
@@ -57,29 +65,42 @@ try {
             $metrics = array_values(array_unique($metrics));
         }
         session_write_close();
-        $records = readRecords($db, $type === 'activity-history');
+        $previewRecords = $records = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
-        $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college, $groupBy, $metrics);
+        $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college, $groupBy, $metrics, $scholarship);
         if ($type === 'college-semester-summary') {
             $snapshot['group_by'] = $groupBy;
             $snapshot['metrics'] = $metrics;
+            $snapshot['scholarship'] = $scholarship;
         }
-        $db->beginTransaction();
-        $insert = $db->prepare('INSERT INTO report_archive (report_type, generated_by, generated_at, payload)
-            VALUES (?, ?, UTC_TIMESTAMP(), ?)');
-        $insert->execute([$type, $account['id'], json_encode($snapshot, JSON_THROW_ON_ERROR)]);
-        $id = $db->lastInsertId();
-        writeAuditEvent($db, $account, 'report.archived', ['Report' => REPORT_TITLES[$type], 'Archive ID' => $id]);
-        $db->commit();
-        header('Location: report-archive?id=' . $id, true, 303);
-        exit;
+        if ($intent === 'export') {
+            writeAuditEvent($db, $account, 'report.downloaded', ['Report' => REPORT_TITLES[$type]]);
+            header('Content-Type: text/csv; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="' . $type . '.csv"');
+            $stream = fopen('php://output', 'wb');
+            fwrite($stream, "\xEF\xBB\xBF");
+            writeReportCsv($stream, [$snapshot['columns']]);
+            writeReportCsv($stream, $snapshot['rows']);
+            fclose($stream);
+            exit;
+        }
+        if ($intent === 'save' && !isset($_POST['preview_page'])) {
+            $db->beginTransaction();
+            $insert = $db->prepare('INSERT INTO report_archive (report_type, generated_by, generated_at, payload)
+                VALUES (?, ?, UTC_TIMESTAMP(), ?)');
+            $insert->execute([$type, $account['id'], json_encode($snapshot, JSON_THROW_ON_ERROR)]);
+            $id = $db->lastInsertId();
+            writeAuditEvent($db, $account, 'report.archived', ['Report' => REPORT_TITLES[$type], 'Archive ID' => $id]);
+            $db->commit();
+            header('Location: report-archive?id=' . $id, true, 303);
+            exit;
+        }
+        $isDraft = true;
+        $title = $reportTitles[$type];
     }
 
-    $csrf = csrfToken();
-    session_write_close();
-    $selected = null;
-    $snapshot = null;
-    if (isset($_GET['id'])) {
+    if ($method === 'GET') session_write_close();
+    if ($method === 'GET' && isset($_GET['id'])) {
         $id = filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($id === false) {
             stopRequest(400, 'Choose a valid archived report.');
@@ -138,7 +159,7 @@ try {
             fclose($stream);
             exit;
         }
-    } elseif (isset($_GET['preview'])) {
+    } elseif ($method === 'GET' && isset($_GET['preview'])) {
         $type = $_GET['preview'];
         if (!is_string($type) || !isset($reportTitles[$type])) {
             stopRequest(404, 'Report not found.');
@@ -154,7 +175,7 @@ try {
         $reportRowCount = count($snapshot['rows']);
         $reportPageSize = 15;
         $reportPageCount = max(1, (int) ceil($reportRowCount / $reportPageSize));
-        $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $requestedPage = $isDraft ? $draftPage : filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $reportPage = min($requestedPage ?: 1, $reportPageCount);
         $reportOffset = ($reportPage - 1) * $reportPageSize;
     }
@@ -169,16 +190,19 @@ try {
     $archives = array_slice($archives, 0, 15);
     $years = [];
     $collegeOptions = [];
+    $scholarshipOptions = [];
     foreach ($previewRecords ?? readRecords($db, false) as $kind => $rows) {
         if ($kind === 'activities') continue;
         foreach ($rows as $row) {
             $year = canonicalReportYear($row['year'] ?? $row['period'] ?? '');
             if ($year !== '') $years[$year] = true;
             if (!empty($row['course'])) $collegeOptions[reportCollege($row['course'])] = true;
+            foreach ($row['scholarships'] ?? [] as $name) $scholarshipOptions[$name] = true;
         }
     }
     krsort($years, SORT_NATURAL);
     ksort($collegeOptions, SORT_NATURAL | SORT_FLAG_CASE);
+    ksort($scholarshipOptions, SORT_NATURAL | SORT_FLAG_CASE);
     $allSemesters = array_values(array_unique([...SCHOLAR_SEMESTERS, ...array_column(availableSemesters($db), 'semester')]));
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
@@ -217,7 +241,7 @@ require __DIR__ . '/config.php';
     <section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 class="font-bold">Generate a report</h2>
         <p class="mt-1 text-sm text-slate-600">Each report saves a copy of its results. School year, semester, and college apply to academic reports.</p>
-        <form method="post" action="report-archive" class="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
                 <select name="type" class="mt-1 block w-full rounded-xl border px-3 py-2">
@@ -246,6 +270,14 @@ require __DIR__ . '/config.php';
             </label>
             <fieldset class="rounded-xl border p-4 sm:col-span-2 lg:col-span-4 dark:border-slate-700">
                 <legend class="px-2 text-sm font-semibold">College and Semester Summary options</legend>
+                <label class="mb-3 block text-sm font-semibold">Scholarship
+                    <select name="scholarship" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
+                        <option value="">All scholarships</option>
+                        <?php foreach (array_keys($scholarshipOptions) as $name): ?>
+                            <option<?= $name === ($snapshot['scholarship'] ?? '') ? ' selected' : '' ?>><?= reportText($name) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
                 <label class="block text-sm font-semibold">Group by
                     <select name="group_by" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
                         <?php foreach (['college-semester' => 'College and semester', 'semester' => 'Semester', 'college' => 'College', 'year' => 'School year', 'scholarship' => 'Scholarship', 'total' => 'Overall totals'] as $value => $label): ?>
@@ -255,11 +287,14 @@ require __DIR__ . '/config.php';
                 </label>
                 <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
                     <?php foreach (SUMMARY_METRICS as $value => $label): ?>
-                        <label class="flex items-center gap-2"><input type="checkbox" name="metrics[]" value="<?= reportText($value) ?>"<?= in_array($value, $snapshot['metrics'] ?? array_keys(SUMMARY_METRICS), true) ? ' checked' : '' ?>><?= reportText($label) ?></label>
+                        <label class="flex items-center gap-2"><input type="checkbox" name="metrics[]" value="<?= reportText($value) ?>"<?= in_array($value, $snapshot['metrics'] ?? ['students', 'assignments', 'types'], true) ? ' checked' : '' ?>><?= reportText($label) ?></label>
                     <?php endforeach; ?>
                 </div>
             </fieldset>
-            <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Generate report</button>
+            <div class="flex flex-wrap gap-2 sm:col-span-2">
+                <button type="submit" name="intent" value="preview" class="rounded-xl border px-4 py-2.5 text-sm font-bold">Preview report</button>
+                <button type="submit" name="intent" value="save" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Save report</button>
+            </div>
         </form>
     </section>
     <?php if ($snapshot !== null): ?>
@@ -269,15 +304,21 @@ require __DIR__ . '/config.php';
                     <h2 class="text-xl font-bold"><?= reportText($title) ?></h2>
                     <?php if ($selected): ?>
                         <p class="mt-1 text-sm text-slate-600"><?= reportText(formatPhilippineTime($selected['generated_at'] . ' UTC')) ?> · <?= reportText($selected['actor_email'] ?? ('Account #' . $selected['generated_by'])) ?></p>
+                    <?php elseif ($isDraft): ?>
+                        <p class="mt-1 text-sm text-slate-600">Unsaved preview. Saving or exporting uses the current builder settings.</p>
                     <?php else: ?>
                         <p class="mt-1 text-sm text-slate-600">Live preview. The CSV uses the latest data at download time.</p>
                     <?php endif; ?>
                     <p class="text-sm text-slate-600"><?= reportText($snapshot['year'] ?: 'All school years') ?> · <?= reportText($snapshot['semester'] ?: 'All semesters') ?> · <?= reportText(($snapshot['college'] ?? '') ?: 'All colleges') ?> · <?= count($snapshot['rows']) ?> rows</p>
                 </div>
+                <?php if ($isDraft): ?>
+                    <button type="submit" form="report-builder" name="intent" value="export" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Export CSV</button>
+                <?php else: ?>
                 <button type="button" data-export-url="<?= reportText($downloadUrl) ?>" data-export-title="<?= reportText($title) ?>"
                     data-export-fields="<?= reportText(json_encode($snapshot['columns'], JSON_THROW_ON_ERROR)) ?>"
                     data-export-summary="<?= reportText(($snapshot['year'] ?: 'All school years') . ' · ' . ($snapshot['semester'] ?: 'All semesters') . ' · ' . count($snapshot['rows']) . ' rows in preview') ?>"
                     class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Export CSV</button>
+                <?php endif; ?>
             </div>
             <div class="scholar-form-scroll max-h-[55dvh] overflow-auto" role="region" aria-label="Report preview rows" tabindex="0">
                 <table class="w-full text-left text-sm">
@@ -296,8 +337,13 @@ require __DIR__ . '/config.php';
                 <nav aria-label="Archived report pages" class="table-pagination text-slate-700 dark:text-slate-200">
                     <span class="tabular-nums">Rows <?= $reportOffset + 1 ?>&ndash;<?= min($reportOffset + $reportPageSize, $reportRowCount) ?> of <?= $reportRowCount ?> &middot; Page <?= $reportPage ?> of <?= $reportPageCount ?></span>
                     <div class="flex gap-2">
+                        <?php if ($isDraft): ?>
+                            <?php if ($reportPage > 1): ?><button form="report-builder" name="preview_page" value="<?= $reportPage - 1 ?>" class="rounded-lg border px-3 py-2 font-semibold">Previous</button><?php endif; ?>
+                            <?php if ($reportPage < $reportPageCount): ?><button form="report-builder" name="preview_page" value="<?= $reportPage + 1 ?>" class="rounded-lg border px-3 py-2 font-semibold">Next</button><?php endif; ?>
+                        <?php else: ?>
                         <?php if ($reportPage > 1): ?><a class="rounded-lg border px-3 py-2 font-semibold" href="?<?= reportText($previewQuery . '&page=' . ($reportPage - 1)) ?>#report-preview">Previous</a><?php endif; ?>
                         <?php if ($reportPage < $reportPageCount): ?><a class="rounded-lg border px-3 py-2 font-semibold" href="?<?= reportText($previewQuery . '&page=' . ($reportPage + 1)) ?>#report-preview">Next</a><?php endif; ?>
+                        <?php endif; ?>
                     </div>
                 </nav>
             <?php endif; ?>

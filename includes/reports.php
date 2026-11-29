@@ -21,9 +21,14 @@ const SUMMARY_METRICS = [
     'students' => 'Unique students',
     'assignments' => 'Scholarship assignments',
     'types' => 'Scholarship types',
+    'Approved' => 'Approved assignments',
+    'Pending' => 'Pending assignments',
+    'Not Approved' => 'Not approved assignments',
+    'unknown' => 'Assignments with unknown status',
+    'waived' => 'Approved recorded waivers (PHP)',
 ];
 
-function reportRows(string $report, array $records, array $audit, string $groupBy = 'college-semester', array $metrics = []): Generator
+function reportRows(string $report, array $records, array $audit, string $groupBy = 'college-semester', array $metrics = [], string $scholarshipFilter = ''): Generator
 {
     switch ($report) {
         case 'scholar-master-list':
@@ -50,14 +55,22 @@ function reportRows(string $report, array $records, array $audit, string $groupB
             }
             break;
         case 'college-semester-summary':
-            $metrics = $metrics ?: array_keys(SUMMARY_METRICS);
+            $metrics = $metrics ?: ['students', 'assignments', 'types'];
             yield [...SUMMARY_GROUPS[$groupBy], ...array_map(static fn(string $metric): string => SUMMARY_METRICS[$metric], $metrics)];
             $scholars = array_column($records['scholars'], null, 'id');
             $groups = [];
             foreach ($records['discountHistory'] as $row) {
-                $college = reportCollege($row['course'] ?? $scholars[$row['id']]['course'] ?? '');
+                $scholar = $scholars[$row['id']] ?? [];
+                $college = reportCollege($row['course'] ?? $scholar['course'] ?? '');
                 $year = canonicalReportYear($row['year']);
+                $status = $row['status'] ?? (
+                    canonicalReportYear($scholar['period'] ?? '') === $year &&
+                    ($scholar['semester'] ?? '') === $row['semester'] ? ($scholar['status'] ?? '') : ''
+                );
+                $status = in_array($status, ['Approved', 'Pending', 'Not Approved'], true) ? $status : 'unknown';
+                $grants = array_intersect(['TES', 'TDP'], $row['scholarships']);
                 foreach (array_unique($row['scholarships']) as $name) {
+                    if ($scholarshipFilter !== '' && $name !== $scholarshipFilter) continue;
                     $dimensions = match ($groupBy) {
                         'semester' => [$year, $row['semester']],
                         'college' => [$college],
@@ -69,14 +82,22 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                     $key = json_encode($dimensions, JSON_THROW_ON_ERROR);
                     $groups[$key]['students'][$row['id']] = true;
                     $assignment = json_encode([$row['id'], $name, $year, $row['semester']], JSON_THROW_ON_ERROR);
-                    $groups[$key]['assignments'][$assignment] = true;
+                    $groups[$key]['assignments'][$assignment] ??= $status;
                     $groups[$key]['types'][$name] = true;
+                    if ($status === 'Approved' && count($grants) === 1 && in_array($name, $grants, true) &&
+                        isset($row['waivedAmount']) && is_numeric($row['waivedAmount'])) {
+                        $groups[$key]['waived'][$assignment] ??= (float) $row['waivedAmount'];
+                    }
                 }
             }
             ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
             foreach ($groups as $key => $group) {
                 yield [...json_decode($key, true, 512, JSON_THROW_ON_ERROR),
-                    ...array_map(static fn(string $metric): int => count($group[$metric]), $metrics)];
+                    ...array_map(static fn(string $metric): int|string => match ($metric) {
+                        'students', 'assignments', 'types' => count($group[$metric]),
+                        'waived' => isset($group['waived']) ? number_format(array_sum($group['waived']), 2, '.', '') : 'Not recorded',
+                        default => count(array_keys($group['assignments'], $metric, true)),
+                    }, $metrics)];
             }
             break;
         case 'scholarship-types-summary':
@@ -204,7 +225,7 @@ function reportCollege(string $course): string
 }
 
 function buildReportSnapshot(string $type, array $records, array $audit, string $year, string $semester, string $college = '',
-    string $groupBy = 'college-semester', array $metrics = []): array
+    string $groupBy = 'college-semester', array $metrics = [], string $scholarshipFilter = ''): array
 {
     if ($type === 'activity-history') $college = '';
     if ($college !== '') {
@@ -245,7 +266,7 @@ function buildReportSnapshot(string $type, array $records, array $audit, string 
         });
     }
     if ($type === 'college-semester-summary') $records['scholars'] = $summaryScholars;
-    $rows = iterator_to_array(reportRows($type, $records, $audit, $groupBy, $metrics), false);
+    $rows = iterator_to_array(reportRows($type, $records, $audit, $groupBy, $metrics, $scholarshipFilter), false);
     $columns = array_shift($rows);
     return ['year' => $year, 'semester' => $semester, 'college' => $college, 'columns' => $columns, 'rows' => $rows];
 }

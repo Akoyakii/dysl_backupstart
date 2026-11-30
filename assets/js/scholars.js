@@ -349,17 +349,16 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         </dl>
     </div>`;
     const assessment = document.getElementById("viewPaymentAssessment");
-    const tuitionRate = names.reduce((sum, name) => {
+    const discounts = names.flatMap(name => {
         const item = catalog.get(name);
-        if (scholarshipGroup(item || [name, ""]) === "External" || statusFor(name) !== "Approved") return sum;
+        if (scholarshipGroup(item || [name, ""]) === "External" || statusFor(name) !== "Approved") return [];
         const snapshot = rows.find(row => row.awardDetails?.[name])?.awardDetails[name];
-        return /\btuition\b/i.test(snapshot?.coverage || item?.[3] || "")
-            ? sum + scholarshipPercentage(snapshot?.benefit || item?.[4]) : sum;
-    }, 0);
+        const rate = scholarshipPercentage(snapshot?.benefit || item?.[4]);
+        const coverage = String(snapshot?.coverage || item?.[3] || "").split(/\s*[,?+;]\s*/).map(assessmentFeeKey);
+        return rate ? [{rate, coverage}] : [];
+    });
     const saved = rows.find(row => row.paymentAssessment?.length)?.paymentAssessment;
-    assessment.innerHTML = period ? paymentAssessment(saved || referenceAssessmentLines(), period, Math.min(tuitionRate, 100), !saved) : "";
-    const form = assessment.querySelector("form");
-    if (form) form.addEventListener("submit", event => savePaymentAssessment(event, student.id, period));
+    assessment.innerHTML = period ? paymentAssessment(saved || referenceAssessmentLines(), discounts, !saved) : "";
 }
 
 const paymentAssessmentReference = [
@@ -403,13 +402,38 @@ function referenceAssessmentLines() {
     });
 }
 
-function paymentAssessment(lines, period, tuitionRate, usesReference) {
-    let tuition = 0;
-    lines = lines.map(line => {
-        const previousDiscount = Math.round(tuition * tuitionRate / 100);
-        if (/^tuition(?: fee)?$/i.test(line.category.trim()) || /^tuition fee$/i.test(line.name.trim())) tuition += line.fee;
-        return {...line, adjustment: previousDiscount - Math.round(tuition * tuitionRate / 100)};
+function assessmentFeeKey(value) {
+    const key = String(value).toLowerCase().replace(/[^a-z0-9]/g, "");
+    const aliases = {
+        tuitionfee: "tuition", tuitionfees: "tuition",
+        miscellaneousfee: "miscellaneous", miscellaneousfees: "miscellaneous", miscellanous: "miscellaneous", misc: "miscellaneous",
+        labfees: "laboratoryfee", labfee: "laboratoryfee", laboratoryfees: "laboratoryfee",
+        labperunit: "labperhour", laboratoryperunit: "labperhour", laboratoryperhour: "labperhour",
+        otherfee: "otherfees"
+    };
+    return aliases[key] || key;
+}
+
+function applyAssessmentDiscounts(lines, discounts) {
+    const subtotals = new Map();
+    return lines.map(line => {
+        const category = assessmentFeeKey(line.category);
+        const fee = assessmentFeeKey(line.name);
+        const laboratory = ["laboratoryfee", "labperhour"].includes(category);
+        const rate = Math.min(100, discounts.reduce((total, discount) =>
+            discount.coverage.some(key => key && (key === category || key === fee || (laboratory && key === "laboratory")))
+                ? total + discount.rate : total, 0));
+        const group = category + ":" + rate;
+        const previous = subtotals.get(group) || 0;
+        const current = previous + line.fee;
+        subtotals.set(group, current);
+        const adjustment = Math.round(previous * rate / 100) - Math.round(current * rate / 100);
+        return {...line, adjustment};
     });
+}
+
+function paymentAssessment(lines, discounts, usesReference) {
+    lines = applyAssessmentDiscounts(lines, discounts);
     const money = cents => new Intl.NumberFormat("en-PH", {style: "currency", currency: "PHP"}).format(cents / 100);
     const groups = new Map();
     for (const line of lines) {
@@ -423,40 +447,12 @@ function paymentAssessment(lines, period, tuitionRate, usesReference) {
         <thead><tr><th>Fee</th><th>Fee Amount</th><th>Cumulative Payments</th><th>Adjustments</th><th>Current Outstanding</th></tr></thead>
         <tbody>${items.map(line => `<tr class="border-t"><td>${escapeHtml(line.name)}${line.note ? `<small class="block">${escapeHtml(line.note)}</small>` : ""}</td><td>${money(line.fee)}</td><td>${money(line.paid)}</td><td>${money(line.adjustment)}</td><td>${money(line.fee + line.adjustment - line.paid)}</td></tr>`).join("")}</tbody>
         <tfoot><tr class="border-t font-semibold"><th>Total</th>${totals(items).map(value => `<td>${money(value)}</td>`).join("")}<td>${money(items.reduce((sum, line) => sum + line.fee + line.adjustment - line.paid, 0))}</td></tr></tfoot></table></div>`).join("");
-    const source = lines.map(line => [line.category, line.name, line.note, ...[line.fee, line.paid, line.adjustment].map(value => (value / 100).toFixed(2))].join("\t")).join("\n");
     return `<section class="mt-4 space-y-2 border-t pt-3">
         <h4 class="font-bold">Payment assessment</h4>
-        <p class="text-xs text-slate-600 dark:text-slate-300">Tuition scholarship rate: ${tuitionRate}%. ${usesReference ? "Reference fee schedule. Payments are zero until entered." : ""}</p>
+        <p class="text-xs text-slate-600 dark:text-slate-300">Adjustments reflect approved percentage scholarships on covered fees. ${usesReference ? "Reference fee schedule. No payments recorded for this semester." : ""}</p>
         ${display || '<p class="text-slate-500">No payment assessment recorded for this semester.</p>'}
         ${lines.length ? `<dl class="grid grid-cols-2 gap-2 border-t pt-2 tabular-nums"><dt>Grand total</dt><dd>${money(fee)}</dd><dt>Cumulative payments</dt><dd>${money(paid)}</dd><dt>Adjustments</dt><dd>${money(adjustment)}</dd><dt>Current outstanding</dt><dd>${money(fee + adjustment - paid)}</dd></dl>` : ""}
-        ${period && document.getElementById("viewPaymentAssessment").dataset.canEdit === "1" ? `<details><summary class="cursor-pointer font-semibold">Edit payment assessment</summary>
-        <form class="mt-2 space-y-2"><label class="block text-xs">Paste the assessment worksheet, including its category headings, or edit the fee and payment amounts below. Scholarship adjustments are calculated automatically.
-        <textarea required rows="6" class="mt-2 w-full rounded-lg border p-2 dark:bg-slate-900">${escapeHtml(source)}</textarea></label>
-        <button type="submit" class="rounded-lg bg-dyci-blue px-3 py-2 font-bold text-white">Save payment assessment</button><p role="status"></p></form></details>` : ""}
     </section>`;
-}
-
-async function savePaymentAssessment(event, id, period) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = form.querySelector('button[type="submit"]');
-    const status = form.querySelector('[role="status"]');
-    button.disabled = true;
-    try {
-        await requestRecords({action: "save-payment-assessment", id, year: period.year, semester: period.term, rows: form.querySelector("textarea").value});
-        openViewModal(id);
-        const history = document.querySelector('#viewModal select[data-payment-history]');
-        if (history) {
-            history.value = JSON.stringify([period.year, period.term]);
-            history.onchange();
-        }
-        document.getElementById("viewAssessmentButton").click();
-        showToast("Payment assessment saved.");
-    } catch (error) {
-        status.textContent = error.message;
-    } finally {
-        button.disabled = false;
-    }
 }
 
 async function decideScholar(status) {

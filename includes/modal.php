@@ -138,7 +138,7 @@
                 </div>
                 <div class="bg-slate-50/50 p-5 dark:bg-slate-800/20 sm:p-6"><div id="viewTermDetails" class="h-full space-y-3"></div></div>
             </div>
-            <div id="viewPaymentAssessment" hidden data-can-edit="<?= $canManageRecords ? '1' : '0' ?>"></div>
+            <div id="viewPaymentAssessment" hidden></div>
         </div>
     </div>
 </div>

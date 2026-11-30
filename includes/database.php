@@ -705,7 +705,12 @@ function newScholarRecords(array $scholar, ?PDO $db = null): array
         }
     }
     $scholar['updated'] = $updated;
-    $period = currentSchoolYear($db);
+    $enteredPeriod = $scholar['period'] ?? '';
+    if (!is_string($enteredPeriod)) throw new InvalidArgumentException('Enter a valid school year.');
+    $period = trim($enteredPeriod) === '' ? currentSchoolYear($db) : canonicalReportYear($enteredPeriod);
+    if (!preg_match('/\A([0-9]{4})–([0-9]{4})\z/u', $period, $years) || (int) $years[2] !== (int) $years[1] + 1) {
+        throw new InvalidArgumentException('Enter two consecutive years, such as 2026-2027.');
+    }
     $scholar['period'] = $period;
     $scholar = validateRecord('scholars', $scholar);
     $names = $scholar['scholarship'];

@@ -46,7 +46,7 @@
             <form data-submit="submitEnrollmentRenewals" class="mt-4 grid gap-3">
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label class="text-sm font-semibold">Roster school year
-                        <input name="year" required placeholder="2026-2027" class="mt-1 block w-full rounded-xl border px-3 py-2">
+                        <input id="renewalRosterYear" name="year" required value="<?= htmlspecialchars(currentSchoolYear($db), ENT_QUOTES, 'UTF-8') ?>" pattern="[0-9]{4}(?:-|–|—)[0-9]{4}" placeholder="2026-2027" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     </label>
                     <label class="text-sm font-semibold">Roster semester
                         <select name="semester" required class="mt-1 block w-full rounded-xl border px-3 py-2">

@@ -244,7 +244,7 @@ async function submitScholar(e) {
     let course = (f.get("course") || "").trim();
     let program = (f.get("program") || "").trim();
     let year = (f.get("year") || "").trim();
-    let period = (f.get("period") || "").trim();
+    let period = (f.get("period") || "").trim() || form.elements.namedItem("period").defaultValue;
     let semester = (f.get("semester") || "").trim();
     let status = (f.get("status") || "").trim();
     let waivedRaw = (f.get("waivedAmount") || "").trim();
@@ -592,9 +592,12 @@ function syncSystemSettings() {
     if (subtitle && settings.workspaceSubtitle) {
         subtitle.textContent = settings.workspaceSubtitle;
     }
-    const periodInput = document.querySelector('#scholarForm input[name="period"]');
-    if (periodInput && settings.activeSchoolYear) {
-        periodInput.value = settings.activeSchoolYear;
+    const calendarYear = Number(new Intl.DateTimeFormat("en", {year: "numeric", timeZone: "Asia/Manila"}).format(new Date()));
+    const schoolYear = settings.activeSchoolYear || `${calendarYear}–${calendarYear + 1}`;
+    for (const input of document.querySelectorAll('#scholarForm input[name="period"], #renewalRosterYear')) {
+        const useDefault = input.value === input.defaultValue;
+        input.defaultValue = schoolYear;
+        if (useDefault) input.value = schoolYear;
     }
     const form = document.getElementById("systemSettingsForm");
     if (form) {

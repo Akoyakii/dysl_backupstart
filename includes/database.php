@@ -242,12 +242,16 @@ function validateScholarshipRules(array $names, array $catalog, array $existingH
     $inHouse = 0;
     $athletic = 0;
     $hasFull = false;
+    $combinedRate = 0;
     foreach ($names as $name) {
         $item = $byName[$name] ?? null;
         if (!$item) continue;
         $cat = $item[1];
         $benefit = $item[4];
         $isExternal = hasTesOrTdp([$name]) || $cat === 'External and Government Grants';
+        if (!$isExternal && preg_match('/^(\d+(?:\.\d+)?)\s*%$/', trim($benefit), $match)) {
+            $combinedRate += (float) $match[1];
+        }
         if (!$isExternal && preg_match('/^100(?:\.0+)?%$/', trim($benefit))) $hasFull = true;
         if ($isExternal) {
             $external++;
@@ -256,6 +260,9 @@ function validateScholarshipRules(array $names, array $catalog, array $existingH
         } else {
             $inHouse++;
         }
+    }
+    if ($combinedRate > 100) {
+        throw new InvalidArgumentException('Internal and athletic scholarship rates combined cannot exceed 100%.');
     }
     if ($hasFull && $athletic && $inHouse) {
         throw new InvalidArgumentException('A full internal scholarship and an athletic scholarship cannot be combined.');
@@ -681,6 +688,54 @@ function updateScholarDiscountHistory(PDO $db, PDOStatement $save, array $schola
     }
 }
 
+function savePaymentAssessment(PDO $db, array $request): array
+{
+    $id = $request['id'] ?? null;
+    $year = $request['year'] ?? null;
+    $semester = $request['semester'] ?? null;
+    $source = $request['rows'] ?? null;
+    if (!is_string($id) || !is_string($year) || !is_string($semester) ||
+        !is_string($source) || strlen($source) > 40000 || trim($source) === '') {
+        throw new InvalidArgumentException('Choose a student semester and enter assessment rows.');
+    }
+    $year = canonicalReportYear($year);
+    $lines = [];
+    foreach (preg_split('/\r\n|\r|\n/', trim($source, "\r\n")) as $index => $row) {
+        if (trim($row) === '') continue;
+        $columns = array_map('trim', explode("\t", $row));
+        if (count($columns) !== 6 || $columns[0] === '' || $columns[1] === '' || count($lines) >= 200) {
+            throw new InvalidArgumentException('Use up to 200 rows, each with six spreadsheet columns and a category and fee name.');
+        }
+        [$category, $name, $note, $fee, $paid, $adjustment] = $columns;
+        $amounts = [];
+        foreach ([$fee, $paid, $adjustment] as $position => $value) {
+            $value = str_replace(',', '', $value);
+            if ($position > 0 && $value === '') $value = '0';
+            if (!preg_match('/^-?\d{1,9}(?:\.\d{1,2})?$/D', $value) || ($position < 2 && (float) $value < 0)) {
+                throw new InvalidArgumentException('Check the amounts on row ' . ($index + 1) . '.');
+            }
+            $amounts[] = (int) round((float) $value * 100);
+        }
+        $lines[] = ['category' => $category, 'name' => $name, 'note' => $note,
+            'fee' => $amounts[0], 'paid' => $amounts[1], 'adjustment' => $amounts[2]];
+    }
+    $history = $db->prepare("SELECT record_id, payload FROM records
+        WHERE kind = 'discountHistory' AND BINARY student_id = ? ORDER BY record_id FOR UPDATE");
+    $history->execute([$id]);
+    $save = $db->prepare('UPDATE records SET payload = ? WHERE record_id = ?');
+    $saved = false;
+    foreach ($history->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $payload = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+        if (canonicalReportYear($payload['year']) !== $year || $payload['semester'] !== $semester) continue;
+        if (!$saved) $payload['paymentAssessment'] = $lines;
+        else unset($payload['paymentAssessment']);
+        $save->execute([json_encode($payload, JSON_THROW_ON_ERROR), $row['record_id']]);
+        $saved = true;
+    }
+    if (!$saved) throw new DomainException('Save a scholarship record for this semester before adding its payment assessment.');
+    return ['Student ID' => $id, 'School year' => $year, 'Semester' => $semester, 'Fee rows' => count($lines)];
+}
+
 function newScholarRecords(array $scholar, ?PDO $db = null): array
 {
     if (!is_string($scholar['id'] ?? null) || !preg_match('/\A[0-9]{4}-[0-9]{5}\z/', $scholar['id'])) {
@@ -722,6 +777,11 @@ function newScholarRecords(array $scholar, ?PDO $db = null): array
         'id' => $scholar['id'], 'name' => $scholar['name'], 'year' => $period,
         'semester' => $scholar['semester'] ?? '1st Semester', 'scholarships' => $names,
     ];
+    foreach ($catalog as $item) {
+        if (in_array($item[0], $names, true)) {
+            $historyEntry['awardDetails'][$item[0]] = ['coverage' => $item[3], 'benefit' => $item[4]];
+        }
+    }
     if (isset($scholar['waivedAmount'])) {
         $historyEntry['waivedAmount'] = $scholar['waivedAmount'];
     }

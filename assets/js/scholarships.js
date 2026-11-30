@@ -452,9 +452,18 @@ function isFullInternal(item) {
     return !!item && scholarshipGroup(item) === "Internal" && /^100(?:\.0+)?%$/.test(String(item[4]).trim());
 }
 
+function scholarshipPercentage(benefit) {
+    const match = /^(\d+(?:\.\d+)?)\s*%$/.exec(String(benefit).trim());
+    return match ? Number(match[1]) : 0;
+}
+
 function scholarshipConflicts(item, others) {
+    const rate = scholarshipPercentage(item[4]);
+    if (scholarshipGroup(item) !== "External" && rate > 100) return true;
     if (isFullInternal(item)) return false;
     const group = scholarshipGroup(item);
+    const combined = others.reduce((sum, entry) => sum + (scholarshipGroup(entry) === "External" ? 0 : scholarshipPercentage(entry[4])), rate);
+    if (group !== "External" && combined > 100) return true;
     const full = entry => /^100(?:\.0+)?%$/.test(String(entry[4]).trim());
     return others.some(other => {
         const otherGroup = scholarshipGroup(other);

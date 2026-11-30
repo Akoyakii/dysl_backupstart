@@ -282,6 +282,7 @@ function renderViewTermTabs(student, history) {
         new Option([year, term].filter(Boolean).join(" · "), key)));
     if (!sorted.length) picker.append(new Option("No recorded periods", ""));
     picker.disabled = !sorted.length;
+    picker.dataset.paymentHistory = "";
     picker.onchange = () => showViewHistoryPeriod(student, history, periods.get(picker.value), current, order);
     picker.onchange();
 }
@@ -303,7 +304,7 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         return source?.awardDetails?.[name]?.status || source?.status ||
             (isCurrent && scholarshipNames(student).includes(name) ? student.status : "Status not recorded");
     };
-    const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry[3]]));
+    const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry]));
     const awards = names.map(name => {
         const first = history.filter(row => row.year && row.semester && row.scholarships?.includes(name))
             .sort((a, b) => a.year.localeCompare(b.year) || (order[a.semester] || 99) - (order[b.semester] || 99))[0];
@@ -311,8 +312,9 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         const type = ["TES", "TDP"].includes(name) ? "External"
             : /^(District|Provincial|International)/i.test(name) ? "Athletic" : "Internal";
         const award = rows.find(row => Object.hasOwn(row.awardDetails || {}, name))?.awardDetails[name];
+        const item = catalog.get(name);
         const status = statusFor(name);
-        const fees = String(award?.coverage || catalog.get(name) || "").split(/\s*[,·+]\s*/).filter(Boolean);
+        const fees = String(award?.coverage || item?.[3] || "").split(/\s*[,·+]\s*/).filter(Boolean);
         return `<li>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span><span class="text-slate-500">${type}:</span> <b>${escapeHtml(name)}</b></span>
@@ -332,7 +334,58 @@ function showViewHistoryPeriod(student, history, period, current, order) {
                 ? '<div class="flex justify-between gap-3"><dt>Authorization</dt><dd class="font-semibold text-emerald-700 dark:text-emerald-300">Disbursement authorized</dd></div>' : ""}
         </dl>
     </div>`;
+    const assessment = document.getElementById("viewPaymentAssessment");
+    assessment.innerHTML = paymentAssessment(rows.find(row => row.paymentAssessment)?.paymentAssessment || [], period);
+    const form = assessment.querySelector("form");
+    if (form) form.addEventListener("submit", event => savePaymentAssessment(event, student.id, period));
+}
 
+function paymentAssessment(lines, period) {
+    const money = cents => new Intl.NumberFormat("en-PH", {style: "currency", currency: "PHP"}).format(cents / 100);
+    const groups = new Map();
+    for (const line of lines) {
+        if (!groups.has(line.category)) groups.set(line.category, []);
+        groups.get(line.category).push(line);
+    }
+    const totals = items => items.reduce((sum, line) => [sum[0] + line.fee, sum[1] + line.paid, sum[2] + line.adjustment], [0, 0, 0]);
+    const [fee, paid, adjustment] = totals(lines);
+    const display = [...groups].map(([category, items]) => `<h5 class="mt-3 font-semibold">${escapeHtml(category)}</h5>
+        <div class="overflow-x-auto"><table class="w-full text-xs tabular-nums">
+        <thead><tr><th>Fee</th><th>Note / installment</th><th>Original fee</th><th>Payments</th><th>Adjustment</th></tr></thead>
+        <tbody>${items.map(line => `<tr class="border-t"><td>${escapeHtml(line.name)}</td><td>${escapeHtml(line.note)}</td><td>${money(line.fee)}</td><td>${money(line.paid)}</td><td>${money(line.adjustment)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr class="border-t font-semibold"><th colspan="2">Subtotal</th>${totals(items).map(value => `<td>${money(value)}</td>`).join("")}</tr></tfoot></table></div>`).join("");
+    const source = lines.map(line => [line.category, line.name, line.note, ...[line.fee, line.paid, line.adjustment].map(value => (value / 100).toFixed(2))].join("\t")).join("\n");
+    return `<section class="mt-4 space-y-2 border-t pt-3">
+        <h4 class="font-bold">Payment assessment</h4>
+        ${display || '<p class="text-slate-500">No payment assessment recorded for this semester.</p>'}
+        ${lines.length ? `<dl class="grid grid-cols-2 gap-2 border-t pt-2 tabular-nums"><dt>Grand total</dt><dd>${money(fee)}</dd><dt>Cumulative payments</dt><dd>${money(paid)}</dd><dt>Adjustments</dt><dd>${money(adjustment)}</dd><dt>Current outstanding</dt><dd>${money(fee + adjustment - paid)}</dd></dl>` : ""}
+        ${period && document.getElementById("viewPaymentAssessment").dataset.canEdit === "1" ? `<details><summary class="cursor-pointer font-semibold">Edit payment assessment</summary>
+        <form class="mt-2 space-y-2"><label class="block text-xs">Paste spreadsheet rows without headers. Columns in order: category, fee name, note or installment, original fee, cumulative payments, adjustment.
+        <textarea required rows="6" class="mt-2 w-full rounded-lg border p-2 dark:bg-slate-900">${escapeHtml(source)}</textarea></label>
+        <button class="rounded-lg bg-dyci-blue px-3 py-2 font-bold text-white">Save payment assessment</button><p role="status"></p></form></details>` : ""}
+    </section>`;
+}
+
+async function savePaymentAssessment(event, id, period) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    const status = form.querySelector('[role="status"]');
+    button.disabled = true;
+    try {
+        await requestRecords({action: "save-payment-assessment", id, year: period.year, semester: period.term, rows: form.querySelector("textarea").value});
+        openViewModal(id);
+        const history = document.querySelector('#viewModal select[data-payment-history]');
+        if (history) {
+            history.value = JSON.stringify([period.year, period.term]);
+            history.onchange();
+        }
+        showToast("Payment assessment saved.");
+    } catch (error) {
+        status.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
 }
 
 async function decideScholar(status) {

@@ -120,7 +120,7 @@ try {
     } elseif ($action === 'restore' && ($request['version'] ?? null) === 1 && is_array($request['records'] ?? null)) {
         $batch = $request['records'];
         if (!$isAdmin) $batch['activities'] = [];
-    } elseif (!in_array($action, ['decide-scholar', 'edit-scholar', 'renew-enrolled', 'decide-renewal', 'toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item', 'toggle-scholarship-disabled', 'delete-scholarship'], true) &&
+    } elseif (!in_array($action, ['save-payment-assessment', 'decide-scholar', 'edit-scholar', 'renew-enrolled', 'decide-renewal', 'toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item', 'toggle-scholarship-disabled', 'delete-scholarship'], true) &&
         !(in_array($action, ['add-scholarship', 'edit-scholarship'], true) && is_array($request['type'] ?? null))) {
         throw new InvalidArgumentException('Invalid records request.');
     }
@@ -156,6 +156,8 @@ try {
         } elseif ($action === 'edit-scholar') {
             $changes = editScholarAssignments($db, $request);
             if ($changes !== null) writeAuditEvent($db, $account, 'scholar.assignments_updated', $changes);
+        } elseif ($action === 'save-payment-assessment') {
+            writeAuditEvent($db, $account, 'scholar.payment_assessment_saved', savePaymentAssessment($db, $request));
         } elseif ($action === 'renew-enrolled') {
             $renewalSummary = renewVerifiedEnrollment($db, $request);
             writeAuditEvent($db, $account, 'renewal.carried_over', [

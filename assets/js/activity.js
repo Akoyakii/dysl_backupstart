@@ -33,6 +33,7 @@ function renderActivity(){
     const labels = {
         "scholar.created": "Scholar record created",
         "scholar.status_changed": "Scholar status decided",
+        "scholar.payment_assessment_saved": "Payment assessment saved",
         "scholar.assignments_updated": "Scholar record edited",
         "scholarship.created": "Scholarship type created",
         "scholarship.updated": "Scholarship type edited",

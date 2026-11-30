@@ -584,6 +584,11 @@ function syncCustomSemesters() {
 function syncSystemSettings() {
     const settings = window._systemSettings;
     if (!settings) return;
+    const rosterSemester = document.getElementById("renewalRosterSemester");
+    if (rosterSemester && settings.activeSemester && rosterSemester.dataset.activeSemester !== settings.activeSemester) {
+        rosterSemester.value = settings.activeSemester;
+        rosterSemester.dataset.activeSemester = settings.activeSemester;
+    }
     const modalSemester = document.querySelector('#scholarForm select[name="semester"]');
     if (modalSemester && settings.activeSemester) modalSemester.value = settings.activeSemester;
     const modalSemesterHidden = document.querySelector('#scholarForm input[type="hidden"][name="semester"]');

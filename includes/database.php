@@ -847,13 +847,12 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
     foreach (array_unique($ids) as $id) {
         $student = $students[$id] ?? null;
         if (!$student) { $result['review'][] = "$id: Student record not found."; continue; }
-        if ($imported) {
-            $student['enrollmentStatus'] = 'Regular';
-            $student['verifiedEnrollment'] = ['year' => $year, 'semester' => $term, 'source' => 'Enrollment export',
-                'verifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC'];
-            $saveEnrollment->execute([json_encode($student, JSON_THROW_ON_ERROR), $id]);
-            $result['regular']++;
-        }
+        $student['enrollmentStatus'] = 'Regular';
+        $student['verifiedEnrollment'] = ['year' => $year, 'semester' => $term,
+            'source' => $imported ? 'Enrollment export' : 'Administrator confirmation',
+            'verifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC'];
+        $saveEnrollment->execute([json_encode($student, JSON_THROW_ON_ERROR), $id]);
+        $result['regular']++;
         $history = $historyById[$id] ?? [];
         $existing->execute([$id, $year, $term]);
         $hasAssignment = (bool) $existing->fetchColumn();

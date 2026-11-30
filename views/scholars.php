@@ -49,8 +49,8 @@
                         <input id="renewalRosterYear" name="year" required value="<?= htmlspecialchars(currentSchoolYear($db), ENT_QUOTES, 'UTF-8') ?>" pattern="[0-9]{4}(?:-|–|—)[0-9]{4}" placeholder="2026-2027" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     </label>
                     <label class="text-sm font-semibold">Roster semester
-                        <select name="semester" required class="mt-1 block w-full rounded-xl border px-3 py-2">
-                            <?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option><?= htmlspecialchars($semester, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                        <select id="renewalRosterSemester" name="semester" required class="mt-1 block w-full rounded-xl border px-3 py-2">
+                            <?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option<?= $semester === ($systemSettings['activeSemester'] ?? '') ? ' selected' : '' ?>><?= htmlspecialchars($semester, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                         </select>
                     </label>
                 </div>
@@ -69,7 +69,7 @@
                         <textarea name="students" data-input="renderRenewalStudentMatches" rows="4" placeholder="Add students above or enter one ID per line" class="mt-1 block w-full rounded-xl border px-3 py-2"></textarea>
                     </label>
                 </fieldset>
-                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required class="mt-1">I verified the enrollment source for this term.</label>
+                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required class="mt-1">I verified the export or confirmed that the manually selected students are enrolled as Regular for this term.</label>
                 <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Import and reassess</button>
             </form>
             <div id="enrollmentRenewalResult" class="mt-3 text-sm" aria-live="polite"></div>

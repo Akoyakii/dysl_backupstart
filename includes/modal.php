@@ -117,13 +117,15 @@
                 <p class="mt-0.5 text-[10px] text-slate-500">Complete student scholarship profile and grant status overview</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <?php if ($canManageRecords): ?><button id="viewEditButton" type="button" data-click="editViewScholar" aria-label="Edit student details" title="Edit student details" class="rounded-xl border px-3 py-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Edit</button><div id="viewEditActions" class="hidden items-center gap-2"><button type="button" data-click="cancelViewEdit" class="rounded-xl border px-3 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">Cancel</button><button type="button" data-click="saveViewEdit" class="rounded-xl bg-dyci-blue px-3 py-2 text-xs font-bold text-white">Save</button></div><?php endif; ?>
-                <button type="button" data-click="closeViewModal" aria-label="Close scholar details" class="rounded-xl border px-3 py-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">✕</button>
+                <?php if ($canManageRecords): ?><button id="viewEditButton" type="button" data-click="editViewScholar" aria-label="Edit student details" title="Edit student details" class="min-h-11 rounded-xl bg-dyci-blue px-5 text-sm font-bold text-white hover:bg-dyci-blueDark">Edit</button><div id="viewEditActions" class="hidden items-center gap-2"><button type="button" data-click="cancelViewEdit" class="rounded-xl border min-h-11 px-4 text-sm font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">Cancel</button><button type="button" data-click="saveViewEdit" class="rounded-xl bg-dyci-blue min-h-11 px-4 text-sm font-bold text-white">Save</button></div><?php endif; ?>
+                <button type="button" data-click="closeViewModal" aria-label="Close scholar details" class="workspace-icon-button shrink-0 border text-slate-600 dark:text-slate-200">×</button>
             </div>
         </div>
         <div class="px-6 py-5 sm:px-8">
-            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
-                <label class="flex items-center gap-3 text-xs font-bold uppercase tracking-wide text-slate-500">History <select id="viewHistoryPeriod" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold shadow-sm dark:border-slate-700 dark:bg-slate-800"></select></label>
+            <div class="border-b border-slate-100 pb-4 dark:border-slate-800">
+                <label class="block w-full text-sm font-semibold sm:max-w-xs">History
+                    <select id="viewHistoryPeriod" class="mt-1.5 block min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800"></select>
+                </label>
             </div>
             <div class="mt-4 grid overflow-hidden border border-slate-100 dark:border-slate-800 sm:grid-cols-[1.12fr_.88fr]">
                 <div class="space-y-4 border-b p-4 sm:border-b-0 sm:border-r sm:p-5">

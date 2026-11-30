@@ -241,20 +241,27 @@ function validateScholarshipRules(array $names, array $catalog, array $existingH
     $external = 0;
     $inHouse = 0;
     $athletic = 0;
+    $nonAthleticRate = 0;
     $hasFull = false;
     foreach ($names as $name) {
         $item = $byName[$name] ?? null;
         if (!$item) continue;
         $cat = $item[1];
         $benefit = $item[4];
+        if (!in_array(strtoupper($cat), ['DISTRICT', 'PROVINCIAL', 'INTERNATIONAL'], true) && preg_match('/^(\d+(?:\.\d+)?)%$/', trim($benefit), $rate)) {
+            $nonAthleticRate += (float) $rate[1];
+        }
         if ($benefit === '100%') $hasFull = true;
         if ($cat === 'External and Government Grants') {
             $external++;
-        } elseif (in_array($cat, ['DISTRICT', 'PROVINCIAL', 'INTERNATIONAL'], true)) {
+        } elseif (in_array(strtoupper($cat), ['DISTRICT', 'PROVINCIAL', 'INTERNATIONAL'], true)) {
             $athletic++;
         } else {
             $inHouse++;
         }
+    }
+    if ($athletic && $nonAthleticRate >= 100) {
+        throw new InvalidArgumentException('An athletic scholarship cannot be added when other scholarships reach 100%.');
     }
     if ($hasFull && count($names) > 1) {
         throw new InvalidArgumentException('A student with a 100% full scholarship cannot receive an additional scholarship.');
@@ -825,17 +832,17 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
     $replacement = $request['replacementAwards'] ?? [];
     if (!in_array($decision, ['', 'keep', 'change'], true) ||
         ($decision !== '' && $imported)) {
-        throw new InvalidArgumentException('Select students manually to keep or change awards together.');
+        throw new InvalidArgumentException('Select students manually to keep or change scholarships together.');
     }
     $individual = $request['studentAwards'] ?? [];
     if (!is_array($individual) || ($imported && $individual) || array_diff(array_keys($individual), $ids)) {
-        throw new InvalidArgumentException('Choose awards only for manually selected students.');
+        throw new InvalidArgumentException('Choose scholarships only for manually selected students.');
     }
     $awardSets = array_values($individual);
     if ($decision === 'change') $awardSets[] = $replacement;
     foreach ($awardSets as $set) {
         if (!is_array($set) || !$set || count($set) > 3) {
-            throw new InvalidArgumentException('Choose between one and three awards.');
+            throw new InvalidArgumentException('Choose between one and three scholarships.');
         }
         foreach ($set as $name) {
             if (!is_string($name) || !isset($byName[$name]) || !empty($byName[$name][6])) {

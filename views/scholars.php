@@ -37,7 +37,7 @@
         <span>Enrollment and scholarship renewals</span>
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>
-    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Confirm Regular enrollment for the active term. Open a selected student to review their scholarships and choose awards for the new term.</p>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Confirm Regular enrollment for the active term. Open a selected student to review their scholarships and choose scholarships for the new term.</p>
 
     <div class="mt-5 grid gap-5">
         <?php if ($isAdmin): ?>
@@ -46,10 +46,10 @@
             <form data-submit="submitEnrollmentRenewals" class="mt-4 grid gap-3">
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label class="text-sm font-semibold">Roster school year
-                        <input id="renewalRosterYear" name="year" required value="<?= htmlspecialchars(currentSchoolYear($db), ENT_QUOTES, 'UTF-8') ?>" pattern="[0-9]{4}(?:-|–|—)[0-9]{4}" placeholder="2026-2027" class="mt-1 block w-full rounded-xl border px-3 py-2">
+                        <input id="renewalRosterYear" data-input="renderRenewalStudentMatches" name="year" required value="<?= htmlspecialchars(currentSchoolYear($db), ENT_QUOTES, 'UTF-8') ?>" pattern="[0-9]{4}(?:-|–|—)[0-9]{4}" placeholder="2026-2027" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     </label>
                     <label class="text-sm font-semibold">Roster semester
-                        <select id="renewalRosterSemester" name="semester" required class="mt-1 block w-full rounded-xl border px-3 py-2">
+                        <select id="renewalRosterSemester" data-change="renderRenewalStudentMatches" name="semester" required class="mt-1 block w-full rounded-xl border px-3 py-2">
                             <?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option<?= $semester === ($systemSettings['activeSemester'] ?? '') ? ' selected' : '' ?>><?= htmlspecialchars($semester, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                         </select>
                     </label>
@@ -73,17 +73,17 @@
                     <div id="renewalStudentReview" class="grid gap-2"></div>
                 </fieldset>
                 <details class="rounded-xl border p-3 dark:border-slate-700">
-                    <summary class="cursor-pointer text-sm font-semibold">Batch award settings</summary>
+                    <summary class="cursor-pointer text-sm font-semibold">Batch scholarship settings</summary>
                     <label class="mt-3 block text-sm">Decision
                         <select name="awardDecision" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:bg-slate-900">
-                            <option value="">Keep previous awards (roster imports use standard checks)</option>
-                            <option value="change">Use selected awards</option>
+                            <option value="">Keep previous scholarships (roster imports use standard checks)</option>
+                            <option value="change">Use selected scholarships</option>
                         </select>
                     </label>
-                    <label class="mt-3 block text-sm">Replacement awards
+                    <label class="mt-3 block text-sm">Replacement scholarships
                         <select id="renewalAwards" name="renewalAwards" multiple size="5" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:bg-slate-900"></select>
                     </label>
-                    <p class="mt-2 text-xs text-slate-500">Keep renews each student's own previous awards. Use selected awards applies the same set to every student you added manually. Individual award choices override this setting.</p>
+                    <p class="mt-2 text-xs text-slate-500">Keep renews each student's own previous scholarships. Use selected scholarships applies the same set to every student you added manually. Individual scholarship choices override this setting.</p>
                 </details>
                 <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required class="mt-1">I verified the export or confirmed that the manually selected students are enrolled as Regular for this term.</label>
                 <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Confirm enrollment and renew</button>

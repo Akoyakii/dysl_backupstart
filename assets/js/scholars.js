@@ -360,16 +360,54 @@ function closeViewModal() {
     modal.classList.remove("flex");
 }
 
-function reviewRenewalStudents(form) {
+function enrolledRenewalIds(form) {
+    const yearKey = year => String(year || "").replace(/[^0-9]/g, "");
+    const year = yearKey(form.elements.year.value);
+    const semester = form.elements.semester.value;
+    const sameTerm = (y, term) => year && yearKey(y) === year && term === semester;
+    const ids = new Set();
+    for (const s of scholars) {
+        if (sameTerm(s.verifiedEnrollment?.year, s.verifiedEnrollment?.semester) ||
+            sameTerm(s.period, s.semester)) ids.add(s.id);
+    }
+    for (const row of discountHistory) if (sameTerm(row.year, row.semester)) ids.add(row.id);
+    for (const row of renewals) if (sameTerm(row.school_year, row.semester)) ids.add(row.student_id);
+    return ids;
+}
+
+function updateRenewalScholarshipOptions(selects, catalog) {
+    const selected = new Set(selects.flatMap(select => Array.from(select.selectedOptions, opt => opt.value)));
+    const athletic = item => ["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(String(item[1]).toUpperCase());
+    const rate = item => /^\d+(?:\.\d+)?%$/.test(String(item[4]).trim()) ? parseFloat(item[4]) : 0;
+    const chosen = catalog.filter(item => selected.has(item[0]));
+    const total = chosen.filter(item => !athletic(item)).reduce((sum, item) => sum + rate(item), 0);
+    const byName = new Map(catalog.map(item => [item[0], item]));
+    for (const select of selects) {
+        for (const option of select.options) {
+            const item = byName.get(option.value);
+            if (!item) continue;
+            const other = chosen.filter(entry => entry[0] !== item[0] &&
+                (select.multiple || !Array.from(select.selectedOptions).some(opt => opt.value === entry[0])));
+            option.disabled = (athletic(item) && total >= 100) ||
+                (!option.selected && (other.some(entry => rate(entry) === 100) || (rate(item) === 100 && other.length > 0)));
+            if (option.disabled && option.selected) {
+                option.selected = false;
+                if (!select.multiple) select.value = "";
+            }
+        }
+    }
+}
+
+function reviewRenewalStudents(form, enrolled) {
     const panel = document.getElementById("renewalStudentReview");
     const ids = new Set(form.elements.students.value.split(/\r?\n/).map(id => id.trim()).filter(Boolean));
     for (const row of [...panel.children]) {
-        if (!ids.has(row.dataset.id)) row.remove();
+        if (!ids.has(row.dataset.id) || enrolled.has(row.dataset.id)) row.remove();
     }
     const existing = new Set([...panel.children].map(row => row.dataset.id));
     const catalog = (window.scholarshipCatalog || []).filter(item => !item[6]);
     for (const id of ids) {
-        if (existing.has(id)) continue;
+        if (existing.has(id) || enrolled.has(id)) continue;
         const student = scholars.find(item => item.id === id);
         if (!student) continue;
         const row = document.createElement("details");
@@ -381,12 +419,12 @@ function reviewRenewalStudents(form) {
         row.append(summary);
         const current = document.createElement("p");
         current.className = "my-2 text-xs text-slate-500";
-        current.textContent = "Profile awards: " + (student.scholarship || []).join(", ");
+        current.textContent = "Profile scholarships: " + (student.scholarship || []).join(", ");
         row.append(current);
         const label = document.createElement("label");
         const custom = document.createElement("input");
         custom.type = "checkbox";
-        label.append(custom, " Choose awards for this student");
+        label.append(custom, " Choose scholarships for this student");
         const fields = document.createElement("fieldset");
         fields.className = "mt-3 grid gap-3 sm:grid-cols-3";
         fields.disabled = true;
@@ -406,6 +444,9 @@ function reviewRenewalStudents(form) {
             field.append(select);
             fields.append(field);
         }
+        const update = () => updateRenewalScholarshipOptions([...fields.querySelectorAll("select")], catalog);
+        fields.addEventListener("change", update);
+        update();
         row.append(label, fields);
         panel.append(row);
     }
@@ -420,12 +461,15 @@ function renderRenewalStudentMatches() {
             const selected = new Set(Array.from(awards.selectedOptions, option => option.value));
             awards.replaceChildren(...names.map(name => new Option(name, name, false, selected.has(name))));
             awards.dataset.options = signature;
+            awards.onchange = () => updateRenewalScholarshipOptions([awards], window.scholarshipCatalog || []);
+            awards.onchange();
         }
     }
     const search = document.getElementById("renewalStudentSearch");
     const output = document.getElementById("renewalStudentMatches");
     if (!search || !output) return;
-    reviewRenewalStudents(search.form);
+    const enrolled = enrolledRenewalIds(search.form);
+    reviewRenewalStudents(search.form, enrolled);
     const query = search.value.trim().toLowerCase();
     output.replaceChildren();
     if (query.length < 2) return;
@@ -434,9 +478,9 @@ function renderRenewalStudentMatches() {
     const normalizeName = name => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const words = normalizeName(query).split(/[\s,]+/).filter(Boolean);
     if (!idQuery && !words.length) return;
-    const matches = scholars.filter(student => idQuery
+    const matches = scholars.filter(student => !enrolled.has(student.id) && (idQuery
         ? String(student.id).replace(/-/g, "").startsWith(idPrefix)
-        : words.every(word => normalizeName(student.name).includes(word)));
+        : words.every(word => normalizeName(student.name).includes(word))));
     const selected = new Set(search.form.elements.namedItem("students").value.split(/\r?\n/).map(id => id.trim()));
     const summary = document.createElement("p");
     summary.className = "text-xs text-slate-500";
@@ -470,6 +514,12 @@ async function submitEnrollmentRenewals(event) {
     if (button.disabled) return;
     const data = new FormData(form);
     const studentIds = String(data.get("students") || "").trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const enrolled = enrolledRenewalIds(form);
+    const duplicates = studentIds.filter(id => enrolled.has(id));
+    if (duplicates.length) {
+        showToast("Already enrolled for this term: " + duplicates.join(", "));
+        return;
+    }
     const studentAwards = {};
     for (const row of form.querySelectorAll("#renewalStudentReview details")) {
         if (!row.querySelector("input").checked) continue;
@@ -477,7 +527,7 @@ async function submitEnrollmentRenewals(event) {
         if (!names.length) {
             row.open = true;
             row.querySelector("select").focus();
-            showToast("Choose an award for " + row.dataset.id + ".");
+            showToast("Choose a scholarship for " + row.dataset.id + ".");
             return;
         }
         studentAwards[row.dataset.id] = names;
@@ -486,7 +536,7 @@ async function submitEnrollmentRenewals(event) {
     const awardDecision = data.get("awardDecision") || (file?.name ? "" : "keep");
     const replacementAwards = data.getAll("renewalAwards");
     if (awardDecision && (file?.name || !studentIds.length || (awardDecision === "change" && !replacementAwards.length))) {
-        showToast("Add students manually and choose replacement awards if changing them.");
+        showToast("Add students manually and choose replacement scholarships if changing them.");
         return;
     }
     if (file?.name && (studentIds.length || file.size > 256000 || !/\.(csv|json)$/i.test(file.name))) {
@@ -503,6 +553,9 @@ async function submitEnrollmentRenewals(event) {
             ...(file?.name ? {roster: await file.text(), rosterFormat: file.name.split(".").pop().toLowerCase()} : {})
         });
         const result = records.renewalSummary;
+        const confirmed = enrolledRenewalIds(form);
+        form.elements.students.value = studentIds.filter(id => !confirmed.has(id)).join("\n");
+        renderRenewalStudentMatches();
         const summary = document.createElement("p");
         summary.textContent = `${result.regular} Regular enrollments confirmed · ${result.created} assignments created · ${result.alreadyPresent} already have a term record · ${result.review.length} need review`;
         const list = document.createElement("ul");

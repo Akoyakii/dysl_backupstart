@@ -162,11 +162,11 @@ try {
                 'Source' => isset($request['roster']) ? 'Enrollment export' : 'Official enrollment roster',
                 'Target term' => $renewalSummary['targetYear'] . ' · ' . $renewalSummary['targetSemester'],
                 'Created' => $renewalSummary['created'],
-                'Individual award selections' => count($request['studentAwards'] ?? []),
+                'Individual scholarship selections' => count($request['studentAwards'] ?? []),
                 'Regular enrollments confirmed' => $renewalSummary['regular'],
-                'Award decision' => match ($request['awardDecision'] ?? '') {
-                    'keep' => 'Keep previous awards',
-                    'change' => 'Use selected awards',
+                'Scholarship decision' => match ($request['awardDecision'] ?? '') {
+                    'keep' => 'Keep previous scholarships',
+                    'change' => 'Use selected scholarships',
                     default => 'Standard renewal checks',
                 },
                 'Already present' => $renewalSummary['alreadyPresent'],

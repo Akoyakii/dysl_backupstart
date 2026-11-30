@@ -180,31 +180,14 @@ function openViewModal(id) {
     document.getElementById("viewMiddleName").textContent = firstAndMiddle.slice(1).join(" ") || "—";
     document.getElementById("viewLastName").textContent = nameParts[0]?.trim() || "—";
     document.getElementById("viewId").textContent = student.id;
-    const contactLabels = {Email: "viewEmail", "Phone Number": "viewPhone", Address: "viewAddress"};
-    document.querySelectorAll("#viewModal .text-slate-500").forEach(label => {
-        const id = contactLabels[label.textContent.trim()];
-        if (id && label.nextElementSibling) label.nextElementSibling.id = id;
-    });
     document.getElementById("viewEmail")?.replaceChildren(document.createTextNode(student.email || "—"));
     document.getElementById("viewPhone")?.replaceChildren(document.createTextNode(student.phone || "—"));
     document.getElementById("viewAddress")?.replaceChildren(document.createTextNode(student.address || "—"));
     document.getElementById("viewCourse").textContent = student.course + (student.program ? ` (${student.program})` : "");
-    document.getElementById("viewStatus").textContent = student.status;
+    document.getElementById("viewEnrollmentStatus").textContent = student.enrollmentStatus || "Not recorded";
     document.getElementById("viewUpdated").textContent = formatPhilippineTime(student.updated);
     const studentHistory = discountHistory.filter(record => record.id === student.id);
-    const {year, semester} = scholarPeriod(student, studentHistory);
-    const academicYear = document.getElementById("viewAcademicYear");
-    if (academicYear) academicYear.textContent = `AY ${year || "—"}`;
     renderViewTermTabs(student, studentHistory);
-
-    const statusEl = document.getElementById("viewStatus");
-    if (student.status === "Approved") {
-        statusEl.className = "rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700";
-    } else if (student.status === "Pending") {
-        statusEl.className = "rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700";
-    } else {
-        statusEl.className = "rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700";
-    }
 
     const schContainer = document.getElementById("viewScholarships");
     const names = scholarshipNames(student);
@@ -218,23 +201,6 @@ function openViewModal(id) {
             ${type ? `<span class="block text-xs text-slate-600 dark:text-slate-300">Covers: ${escapeHtml(type[3])} · ${escapeHtml(type[4])}</span>` : ""}
         </div>`;
     }).join("");
-
-    // Build discount history table
-    const historyContainer = document.getElementById("viewDiscountHistory");
-    if (historyContainer) {
-        if (studentHistory.length) {
-            const semesters = [...new Set(studentHistory.map(record => record.semester).filter(Boolean))];
-            const years = [...new Set(studentHistory.map(record => record.year).filter(Boolean))];
-            const cell = (year, semester) => {
-                const record = studentHistory.find(item => item.year === year && item.semester === semester);
-                return record ? record.scholarships.map(n => `<span class="mb-1 mr-1 inline-block rounded-full bg-dyci-blue/10 px-2 py-0.5 text-xs font-semibold text-dyci-blue dark:bg-dyci-blue/30 dark:text-blue-300">${escapeHtml(n)}</span>`).join("") : `<span class="text-slate-400">—</span>`;
-            };
-            const rows = years.map(year => `<tr class="border-t dark:border-slate-700"><td class="px-3 py-3 font-semibold tabular-nums">${escapeHtml(year)}</td>${semesters.map(semester => `<td class="min-w-32 px-3 py-3 align-top">${cell(year, semester)}</td>`).join("")}</tr>`).join("");
-            historyContainer.innerHTML = `<table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr><th class="px-3 py-3">School year</th>${semesters.map(semester => `<th class="px-3 py-3">${escapeHtml(semester)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
-        } else {
-            historyContainer.innerHTML = `<p class="text-sm text-slate-500">No discount history found.</p>`;
-        }
-    }
 
     const modal = document.getElementById("viewModal");
     const editButton = document.getElementById("viewEditButton");
@@ -251,6 +217,8 @@ function openViewModal(id) {
     modal.classList.add("flex");
 }
 
+const enrollmentStatuses = ["Regular", "Not enrolled", "Irregular", "Transferee", "Returning"];
+
 function editViewScholar() {
     const id = document.getElementById("viewEditButton")?.dataset.studentId;
     const student = scholars.find(item => item.id === id);
@@ -260,8 +228,15 @@ function editViewScholar() {
     const fields = {viewFirstName: given.shift() || "", viewMiddleName: given.join(" "), viewLastName: (nameParts[0] || "").trim(), viewId: student.id, viewEmail: student.email || "", viewPhone: student.phone || "", viewAddress: student.address || ""};
     Object.entries(fields).forEach(([elementId, value]) => {
         const element = document.getElementById(elementId);
-        if (element) element.innerHTML = `<input data-view-edit-field="${elementId}" value="${escapeHtml(value)}" class="w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800">`;
+        if (element) element.innerHTML = `<input type="${elementId === "viewEmail" ? "email" : elementId === "viewPhone" ? "tel" : "text"}" aria-label="${element.previousElementSibling.textContent}" data-view-edit-field="${elementId}" value="${escapeHtml(value)}" class="w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800">`;
     });
+    const select = document.createElement("select");
+    select.dataset.viewEditField = "viewEnrollmentStatus";
+    select.setAttribute("aria-label", "Enrollment status");
+    select.className = "w-full rounded-lg border px-2 py-1 dark:border-slate-700 dark:bg-slate-800";
+    select.append(new Option("Not recorded", ""), ...enrollmentStatuses.map(status => new Option(status, status)));
+    select.value = student.enrollmentStatus || "";
+    document.getElementById("viewEnrollmentStatus").replaceChildren(select);
     document.getElementById("viewEditButton")?.classList.add("hidden");
     const actions = document.getElementById("viewEditActions");
     if (actions) { actions.classList.remove("hidden"); actions.classList.add("flex"); }
@@ -278,39 +253,51 @@ async function saveViewEdit() {
     if (!student) return;
     const value = field => document.querySelector(`[data-view-edit-field="${field}"]`)?.value.trim() || "";
     const first = value("viewFirstName"), middle = value("viewMiddleName"), last = value("viewLastName"), newId = value("viewId"), email = value("viewEmail"), phone = value("viewPhone"), address = value("viewAddress");
+    const enrollmentStatus = value("viewEnrollmentStatus");
+    if (email && !document.querySelector('[data-view-edit-field="viewEmail"]').checkValidity()) { showToast("Enter a valid email address."); return; }
     if (!first || !last || !/^\d{4}-\d{5}$/.test(newId)) { showToast("Enter a valid name and student ID."); return; }
     try {
         const name = `${last}, ${first}${middle ? ` ${middle}` : ""}`;
-        await requestRecords({action: "edit-scholar", id, newId, name, email, phone, address, scholarship: scholarshipNames(student), status: student.status}, {...student, id: newId, name, email, phone, address});
+        await requestRecords({action: "edit-scholar", id, newId, name, email, phone, address, enrollmentStatus, scholarship: scholarshipNames(student), status: student.status}, {...student, id: newId, name, email, phone, address, enrollmentStatus});
         closeViewModal();
         showToast("Student details saved.");
     } catch (error) { showToast(error.message); }
 }
 
-function renderViewTermTabs(student, history, activeYear = null, activeTerm = null) {
-    const years = [...new Set(history.map(row => row.year).filter(Boolean))].sort().reverse();
-    const yearBox = document.getElementById("viewSchoolYears");
-    const semesterBox = document.getElementById("viewSemesters");
-    const details = document.getElementById("viewTermDetails");
-    if (!yearBox || !semesterBox || !details) return;
-    const legacyHistory = document.getElementById("viewDiscountHistory");
-    if (legacyHistory) legacyHistory.hidden = true;
-    const selectedYear = activeYear && years.includes(activeYear) ? activeYear : (years[0] || student.period || "—");
-    const terms = [...new Set(history.filter(row => row.year === selectedYear).map(row => row.semester).filter(Boolean))];
-    const selectedTerm = activeTerm && terms.includes(activeTerm) ? activeTerm : (terms[0] || "—");
-    const availableYears = years.length ? years : (student.period ? [student.period] : []);
-    yearBox.replaceChildren(...availableYears.map(year => new Option(year, year)));
-    yearBox.value = selectedYear;
-    yearBox.onchange = () => renderViewTermTabs(student, history, yearBox.value, null);
+function renderViewTermTabs(student, history) {
+    const picker = document.getElementById("viewHistoryPeriod");
+    const current = scholarPeriod(student, history);
     const order = {"1st Semester": 1, "2nd Semester": 2, "Summer": 3};
-    terms.sort((a, b) => (order[a] || 99) - (order[b] || 99));
-    semesterBox.innerHTML = terms.length ? terms.map(term => `<button type="button" class="rounded-lg border px-4 py-1.5 text-xs font-bold ${term === selectedTerm ? "bg-dyci-blue text-white" : ""}" data-view-term-semester="${escapeHtml(term)}">${escapeHtml(term.replace(/\s+Semester$/i, ""))}</button>`).join("") : "";
-    const record = history.find(row => row.year === selectedYear && row.semester === selectedTerm);
-    const names = record?.scholarships || scholarshipNames(student);
+    const periods = new Map();
+    for (const row of [current, ...history]) {
+        const year = normalizeSchoolYear(row.year);
+        const term = row.semester || "";
+        if (!year && !term) continue;
+        const key = JSON.stringify([year, term]);
+        periods.set(key, {year, term});
+    }
+    const sorted = [...periods].sort(([, a], [, b]) =>
+        b.year.localeCompare(a.year) || (order[b.term] || 0) - (order[a.term] || 0));
+    picker.replaceChildren(...sorted.map(([key, {year, term}]) =>
+        new Option([year, term].filter(Boolean).join(" · "), key)));
+    if (!sorted.length) picker.append(new Option("No recorded periods", ""));
+    picker.disabled = !sorted.length;
+    picker.onchange = () => showViewHistoryPeriod(student, history, periods.get(picker.value), current, order);
+    picker.onchange();
+}
+
+function showViewHistoryPeriod(student, history, period, current, order) {
+    const details = document.getElementById("viewTermDetails");
+    const isCurrent = !period || (period.year === current.year && period.term === current.semester);
+    const rows = period ? history.filter(row => normalizeSchoolYear(row.year) === period.year &&
+        (row.semester || "") === period.term) : [];
+    const record = rows[0];
+    const names = rows.length ? [...new Set(rows.flatMap(row => row.scholarships || []))]
+        : isCurrent ? scholarshipNames(student) : [];
     const amount = record?.waivedAmount != null ? new Intl.NumberFormat("en-PH", {
         style: "currency", currency: "PHP"
     }).format(record.waivedAmount) : "—";
-    const status = record?.status || student.status || "—";
+    const status = record?.status || (isCurrent ? student.status : "Status not recorded");
     const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry[3]]));
     const awards = names.map(name => {
         const first = history.filter(row => row.year && row.semester && row.scholarships?.includes(name))
@@ -337,10 +324,7 @@ function renderViewTermTabs(student, history, activeYear = null, activeTerm = nu
                 ? '<div class="flex justify-between gap-3"><dt>Authorization</dt><dd class="font-semibold text-emerald-700 dark:text-emerald-300">Disbursement authorized</dd></div>' : ""}
         </dl>
     </div>`;
-    yearBox.querySelectorAll("[data-view-term-year]").forEach(button => button.addEventListener("click", () => renderViewTermTabs(student, history, button.dataset.viewTermYear, null)));
-    semesterBox.querySelectorAll("[data-view-term-semester]").forEach(button => button.addEventListener("click", () => {
-        renderViewTermTabs(student, history, selectedYear, button.dataset.viewTermSemester);
-    }));
+
 }
 
 async function decideScholar(status) {

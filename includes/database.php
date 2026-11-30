@@ -125,6 +125,12 @@ function validateRecord(string $kind, array $record): array
             }
         }
     }
+    if ($kind === 'scholars' && array_key_exists('enrollmentStatus', $record)) {
+        if (!in_array($record['enrollmentStatus'], ['', 'Regular', 'Not enrolled', 'Irregular', 'Transferee', 'Returning'], true)) {
+            throw new InvalidArgumentException('Choose a valid enrollment status.');
+        }
+        $fields[$kind][] = 'enrollmentStatus';
+    }
     if ($kind !== 'activities' && array_key_exists('waivedAmount', $record) && $record['waivedAmount'] !== null && $record['waivedAmount'] !== '') {
         if (!is_numeric($record['waivedAmount']) || (float) $record['waivedAmount'] < 0 || (float) $record['waivedAmount'] > 10000000) {
             throw new InvalidArgumentException('Enter a valid waived amount.');
@@ -534,8 +540,14 @@ function editScholarAssignments(PDO $db, array $request): ?array
         'updated' => gmdate('Y-m-d H:i') . ' UTC',
     ]);
     foreach (['email', 'phone', 'address'] as $field) {
-        if (array_key_exists($field, $request)) $updated[$field] = trim((string) $request[$field]);
+        if (!array_key_exists($field, $request)) continue;
+        if (!is_string($request[$field])) throw new InvalidArgumentException('The student contact information is invalid.');
+        $updated[$field] = trim($request[$field]);
+        if ($field === 'email' && $updated[$field] !== '' && !filter_var($updated[$field], FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Enter a valid student email address.');
+        }
     }
+    if (array_key_exists('enrollmentStatus', $request)) $updated['enrollmentStatus'] = $request['enrollmentStatus'];
     if (array_key_exists('waivedAmount', $request)) {
         $updated['waivedAmount'] = $request['waivedAmount'];
     }
@@ -545,25 +557,31 @@ function editScholarAssignments(PDO $db, array $request): ?array
     }
     $validated = validateRecord('scholars', $updated);
     $names = $validated['scholarship'];
-    $catalog = scholarshipCatalog($db);
-    $allowed = array_merge($originalNames, array_column($catalog, 0));
-    if (!$names || array_diff($names, $allowed) || count(array_unique($names)) !== count($names) ||
-        !in_array($validated['status'], ['Approved', 'Pending'], true)) {
-        throw new InvalidArgumentException('Choose valid scholarships and a status.');
-    }
-    $historyStmt = $db->prepare("SELECT payload FROM records WHERE kind = 'discountHistory' AND BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.id')) = ?");
-    $historyStmt->execute([$id]);
-    $existingHistory = array_map(static fn($p) => json_decode($p, true, 512, JSON_THROW_ON_ERROR), $historyStmt->fetchAll(PDO::FETCH_COLUMN));
-    $maxResidency = $db ? (int) (readSystemSettings($db)['maxResidencyYears'] ?? 5) : 5;
-    validateScholarshipRules($names, $catalog, $existingHistory, $scholar['period'] ?? '', $maxResidency);
-    validateScholarshipStatus($names, $validated['status'], $catalog);
-    if (array_key_exists('waivedAmount', $updated) && $updated['waivedAmount'] !== null && $updated['waivedAmount'] !== '' && !hasTesOrTdp($names)) {
-        throw new InvalidArgumentException('Amount waived is available only for TES or TDP records.');
-    }
-
     $assignmentsChanged = (bool) (array_diff($names, $originalNames) || array_diff($originalNames, $names));
+    $statusChanged = $updated['status'] !== $scholar['status'];
+    if ($assignmentsChanged || $statusChanged || array_key_exists('waivedAmount', $request)) {
+        $catalog = scholarshipCatalog($db);
+        $allowed = array_merge($originalNames, array_column($catalog, 0));
+        if (!$names || array_diff($names, $allowed) || count(array_unique($names)) !== count($names) ||
+            !in_array($validated['status'], ['Approved', 'Pending'], true)) {
+            throw new InvalidArgumentException('Choose valid scholarships and a status.');
+        }
+        $historyStmt = $db->prepare("SELECT payload FROM records WHERE kind = 'discountHistory' AND BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.id')) = ?");
+        $historyStmt->execute([$id]);
+        $existingHistory = array_map(static fn($p) => json_decode($p, true, 512, JSON_THROW_ON_ERROR), $historyStmt->fetchAll(PDO::FETCH_COLUMN));
+        $maxResidency = $db ? (int) (readSystemSettings($db)['maxResidencyYears'] ?? 5) : 5;
+        validateScholarshipRules($names, $catalog, $existingHistory, $scholar['period'] ?? '', $maxResidency);
+        validateScholarshipStatus($names, $validated['status'], $catalog);
+        if (array_key_exists('waivedAmount', $updated) && $updated['waivedAmount'] !== null && $updated['waivedAmount'] !== '' && !hasTesOrTdp($names)) {
+            throw new InvalidArgumentException('Amount waived is available only for TES or TDP records.');
+        }
+    }
     $identityChanged = $updated['id'] !== $id || $updated['name'] !== $scholar['name'];
-    if (!$assignmentsChanged && !$identityChanged && $updated['status'] === $scholar['status']) return null;
+    $profileChanged = false;
+    foreach (['email', 'phone', 'address', 'enrollmentStatus'] as $field) {
+        if (($updated[$field] ?? '') !== ($scholar[$field] ?? '')) $profileChanged = true;
+    }
+    if (!$assignmentsChanged && !$identityChanged && !$statusChanged && !$profileChanged) return null;
     $historyId = "BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.id'))";
     if ($updated['id'] !== $id) {
         $check = $db->prepare("SELECT 1 FROM records WHERE kind = 'discountHistory' AND $historyId = ? LIMIT 1");

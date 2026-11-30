@@ -69,7 +69,7 @@ require __DIR__ . '/config.php';
 
     <?php include 'includes/modal.php'; ?>
 
-    <script nonce="<?= cspNonce() ?>">window.scholarshipCatalog = <?= json_encode($catalog, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?>;</script>
+    <script nonce="<?= cspNonce() ?>">window.assessmentFees = <?= json_encode(json_decode(file_get_contents(__DIR__ . '/includes/assessment-fees.json'), true, 512, JSON_THROW_ON_ERROR), JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?>; window.scholarshipCatalog = <?= json_encode($catalog, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?>;</script>
     <script nonce="<?= cspNonce() ?>" src="assets/js/data.js?v=<?= filemtime(__DIR__ . '/assets/js/data.js') ?>"></script>
     <script nonce="<?= cspNonce() ?>" src="assets/js/core.js?v=<?= filemtime(__DIR__ . '/assets/js/core.js') ?>"></script>
     <script nonce="<?= cspNonce() ?>" src="assets/js/scholars.js?v=<?= filemtime(__DIR__ . '/assets/js/scholars.js') ?>"></script>

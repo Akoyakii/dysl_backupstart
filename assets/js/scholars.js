@@ -358,48 +358,7 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         return rate ? [{rate, coverage}] : [];
     });
     const saved = rows.find(row => row.paymentAssessment?.length)?.paymentAssessment;
-    assessment.innerHTML = period ? paymentAssessment(saved || referenceAssessmentLines(), discounts, !saved) : "";
-}
-
-const paymentAssessmentReference = [
-    "Miscellaneous\tATHLETIC FEE\t\t513.67\t513.67\t0.00",
-    "Miscellaneous\tLIBRARY FEE\t\t621.64\t621.64\t0.00",
-    "Miscellaneous\tMEDICAL/DENTAL\t\t204.15\t204.15\t0.00",
-    "Miscellaneous\tGUIDANCE\t\t243.21\t243.21\t0.00",
-    "Miscellaneous\tSTUDENT SERVICES\t\t118.49\t118.49\t0.00",
-    "Miscellaneous\tPERMIT\t\t32.33\t32.33\t0.00",
-    "Miscellaneous\tTEST PAPER\t\t356.09\t356.09\t0.00",
-    "Miscellaneous\tAUDIO VISUAL\t\t293.77\t293.77\t0.00",
-    "Laboratory Fee\tCOMPUTER LAB FEE\t\t1294.88\t1294.88\t0.00",
-    "LAB-per-hour\tLAB-per-Hour\tLab Session 1\t848.82\t848.82\t0.00",
-    "LAB-per-hour\tLAB-per-Hour\tLab Session 2\t848.82\t848.82\t0.00",
-    "LAB-per-hour\tLAB-per-Hour\tLab Session 3\t848.82\t848.82\t0.00",
-    "LAB-per-hour\tLAB-per-Hour\tLab Session 4\t848.82\t848.82\t0.00",
-    "Other Fees\tAUTOMATION FEE\t\t851.25\t851.25\t0.00",
-    "Other Fees\tBULPRISA\t\t64.63\t64.63\t0.00",
-    "Other Fees\tCULTURAL FEE\t\t66.88\t66.88\t0.00",
-    "Other Fees\tBREAKAGE/LOSSES\t\t274.36\t274.36\t0.00",
-    "Other Fees\tENERGY FEE\t\t1424.37\t1424.37\t0.00",
-    "Other Fees\tSTUDENT COUNCIL FEE\t\t161.86\t161.86\t0.00",
-    "Other Fees\tPUBLICATION\t\t161.86\t161.86\t0.00",
-    "Other Fees\tREGISTRATION FEE\t\t414.45\t414.45\t0.00",
-    "Other Fees\tLMS FEE\t\t1428.61\t1428.61\t0.00",
-    "Other Fees\tPRISAA\t\t121.61\t121.61\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 1\t1695.39\t1695.39\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 2\t1695.39\t1695.39\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 3\t1695.39\t1695.39\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 4\t1695.39\t1695.39\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 5\t1695.39\t1695.39\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 6\t1695.39\t1695.39\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 7\t565.13\t565.13\t0.00",
-    "Tuition\tTUITION FEE\tInstallment 8\t1695.39\t1695.39\t0.00",
-].join("\n");
-
-function referenceAssessmentLines() {
-    return paymentAssessmentReference.split("\n").map(row => {
-        const [category, name, note, fee] = row.split("\t");
-        return {category, name, note, fee: Math.round(Number(fee) * 100), paid: 0, adjustment: 0};
-    });
+    assessment.innerHTML = period ? paymentAssessment(saved || window.assessmentFees, discounts, !saved) : "";
 }
 
 function assessmentFeeKey(value) {

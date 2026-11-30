@@ -4,9 +4,15 @@ const REPORT_TITLES = [
     'scholar-master-list' => 'Scholar Master List',
     'scholarship-summary' => 'Scholarship Summary',
     'scholarship-types-summary' => 'Scholarship Types Summary',
+    'internal-discounts' => 'Internal Scholarship Discounts',
+    'external-grants' => 'External Grant Decisions',
+    'college-summary' => 'College Summary',
+    'semester-summary' => 'Per-Semester Summary',
     'college-semester-summary' => 'College and Semester Summary',
     'activity-history' => 'Activity History',
 ];
+
+const FIXED_SUMMARY_GROUPS = ['college-summary' => 'college', 'semester-summary' => 'semester'];
 
 const SUMMARY_GROUPS = [
     'college-semester' => ['School year', 'Semester', 'College / department'],
@@ -26,6 +32,76 @@ const SUMMARY_METRICS = [
     'unknown' => 'Assignments with unknown status',
     'waived' => 'Approved recorded waivers (PHP)',
 ];
+
+function reportFeeKey(string $value): string
+{
+    $key = preg_replace('/[^a-z0-9]/', '', strtolower($value));
+    return match ($key) {
+        'tuitionfee', 'tuitionfees' => 'tuition',
+        'miscellaneousfee', 'miscellaneousfees', 'miscellanous', 'misc' => 'miscellaneous',
+        'labfees', 'labfee', 'laboratoryfees' => 'laboratoryfee',
+        'labperunit', 'laboratoryperunit', 'laboratoryperhour' => 'labperhour',
+        'otherfee' => 'otherfees', default => $key
+    };
+}
+
+function internalDiscountReport(array $records): Generator
+{
+    yield ['School year', 'Semester', 'College', 'Student terms', 'Assessed fees (PHP)', 'Internal percentage discounts (PHP)', 'Discount % of assessed fees', 'Terms using reference fees', 'Unpriced benefits'];
+    $reference = json_decode(file_get_contents(__DIR__ . '/assessment-fees.json'), true, 512, JSON_THROW_ON_ERROR);
+    $catalog = array_column($records['catalog'] ?? scholarshipCatalog(), null, 0);
+    $students = array_column($records['scholars'], null, 'id');
+    $terms = [];
+    foreach ($records['discountHistory'] as $row) {
+        $year = canonicalReportYear($row['year']);
+        $key = serialize([$row['id'], $year, $row['semester']]);
+        $terms[$key]['group'] ??= [$year, $row['semester'], reportCollege($row['course'] ?? $students[$row['id']]['course'] ?? '')];
+        if (!empty($row['paymentAssessment'])) $terms[$key]['fees'] ??= $row['paymentAssessment'];
+        foreach ($row['scholarships'] as $name) {
+            if (in_array($name, ['TES', 'TDP'], true) || ($catalog[$name][1] ?? '') === 'External and Government Grants') continue;
+            $terms[$key]['benefits'][$name] ??= $row['awardDetails'][$name] ?? [];
+        }
+    }
+    $groups = [];
+    $total = [0, 0, 0, 0, 0];
+    foreach ($terms as $term) {
+        if (empty($term['benefits'])) continue;
+        $rates = [];
+        $unpriced = 0;
+        foreach ($term['benefits'] as $name => $detail) {
+            $coverage = $detail['coverage'] ?? $catalog[$name][3] ?? '';
+            $benefit = $detail['benefit'] ?? $catalog[$name][4] ?? '';
+            if (!$coverage || !preg_match('/^(\d+(?:\.\d+)?)\s*%$/', trim($benefit), $m)) { $unpriced++; continue; }
+            $rates[] = [(float)$m[1], array_map('reportFeeKey', preg_split('/[,?+;]/u', $coverage))];
+        }
+        $fees = $term['fees'] ?? $reference;
+        $bases = [];
+        foreach ($fees as $line) {
+            $category = reportFeeKey($line['category']);
+            $keys = [$category, reportFeeKey($line['name'])];
+            if (in_array($category, ['labperhour','laboratoryfee'], true)) $keys[] = 'laboratory';
+            $rate = 0;
+            foreach ($rates as [$percentage, $covered]) if (array_intersect($keys, $covered)) $rate += $percentage;
+            $rate = min(100, $rate);
+            $bucket = $category . ':' . $rate;
+            $bases[$bucket] = [($bases[$bucket][0] ?? 0) + $line['fee'], $rate];
+        }
+        $discount = 0;
+        foreach ($bases as [$base, $rate]) $discount += (int)round($base * $rate / 100);
+        $key = json_encode($term['group'], JSON_THROW_ON_ERROR);
+        $values = [1, array_sum(array_column($fees, 'fee')), $discount, isset($term['fees']) ? 0 : 1, $unpriced];
+        foreach ($values as $i => $value) {
+            $groups[$key][$i] = ($groups[$key][$i] ?? 0) + $value;
+            $total[$i] += $value;
+        }
+    }
+    ksort($groups);
+    if ($groups) $groups['["Total","",""]'] = $total;
+    foreach ($groups as $key => [$termsCount, $fees, $discount, $estimated, $unpriced]) {
+        yield [...json_decode($key, true), $termsCount, number_format($fees / 100, 2, '.', ''),
+            number_format($discount / 100, 2, '.', ''), $fees ? round(100 * $discount / $fees, 2) : 0, $estimated, $unpriced];
+    }
+}
 
 function reportRows(string $report, array $records, array $audit, string $groupBy = 'college-semester', array $metrics = [], string $scholarshipFilter = ''): Generator
 {
@@ -53,7 +129,27 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                 yield [...json_decode($key, true, 512, JSON_THROW_ON_ERROR), $group['count'], count($group['students'])];
             }
             break;
+        case 'internal-discounts':
+            yield from internalDiscountReport($records);
+            break;
+        case 'external-grants':
+            yield ['Student ID', 'Student', 'School year', 'Semester', 'Grant', 'Status', 'Recorded amount (PHP)'];
+            $seen = [];
+            foreach ($records['discountHistory'] as $row) {
+                foreach (array_intersect(['TES', 'TDP'], $row['scholarships']) as $name) {
+                    $key = serialize([$row['id'], canonicalReportYear($row['year']), $row['semester'], $name]);
+                    if (isset($seen[$key])) continue;
+                    $seen[$key] = true;
+                    yield [$row['id'], $row['name'], $row['year'], $row['semester'], $name,
+                        $row['awardDetails'][$name]['status'] ?? $row['status'] ?? 'Unknown',
+                        $row['waivedAmount'] ?? 'Not recorded'];
+                }
+            }
+            break;
+        case 'college-summary':
+        case 'semester-summary':
         case 'college-semester-summary':
+            $groupBy = FIXED_SUMMARY_GROUPS[$report] ?? $groupBy;
             $metrics = $metrics ?: ['students', 'assignments', 'types'];
             yield [...SUMMARY_GROUPS[$groupBy], ...array_map(static fn(string $metric): string => SUMMARY_METRICS[$metric], $metrics)];
             $scholars = array_column($records['scholars'], null, 'id');
@@ -103,22 +199,23 @@ function reportRows(string $report, array $records, array $audit, string $groupB
             break;
         case 'scholarship-types-summary':
             yield ['Scholarship type', 'Category', 'Coverage', 'Benefit / rate', 'Availments', 'Unique students', 'Approved', 'Pending', 'Not approved', 'Amount waived (PHP)'];
-            $catalog = array_column(scholarshipCatalog(), null, 0);
+            $catalog = array_column($records['catalog'] ?? scholarshipCatalog(), null, 0);
             $scholarsById = array_column($records['scholars'], null, 'id');
             $summary = [];
             foreach ($records['discountHistory'] as $discount) {
                 $status = $scholarsById[$discount['id']]['status'] ?? 'Pending';
                 $waived = (float) ($discount['waivedAmount'] ?? 0);
                 $list = array_unique($discount['scholarships']);
-                $share = count($list) > 0 ? $waived / count($list) : 0;
                 foreach ($list as $scholarship) {
                     $summary[$scholarship] ??= ['count' => 0, 'students' => [], 'Approved' => 0, 'Pending' => 0, 'Not Approved' => 0, 'waived' => 0.0];
                     $summary[$scholarship]['count']++;
                     $summary[$scholarship]['students'][$discount['id']] = true;
-                    if (isset($summary[$scholarship][$status])) {
-                        $summary[$scholarship][$status]++;
+                    $external = in_array($scholarship, ['TES', 'TDP'], true);
+                    $decision = $external ? ($discount['awardDetails'][$scholarship]['status'] ?? $discount['status'] ?? $status) : 'Approved';
+                    if (isset($summary[$scholarship][$decision])) {
+                        $summary[$scholarship][$decision]++;
                     }
-                    $summary[$scholarship]['waived'] += $share;
+                    if ($external && $decision === 'Approved') $summary[$scholarship]['waived'] += $waived;
                 }
             }
             ksort($summary, SORT_NATURAL | SORT_FLAG_CASE);
@@ -249,7 +346,9 @@ function buildReportSnapshot(string $type, array $records, array $audit, string 
             return $matches($period, $term);
         });
     }
-    if ($type === 'college-semester-summary') $records['scholars'] = $summaryScholars;
+    if ($type === 'internal-discounts' || $type === 'college-semester-summary' || isset(FIXED_SUMMARY_GROUPS[$type])) {
+        $records['scholars'] = $summaryScholars;
+    }
     $rows = iterator_to_array(reportRows($type, $records, $audit, $groupBy, $metrics, $scholarshipFilter), false);
     $columns = array_shift($rows);
     return ['year' => $year, 'semester' => $semester, 'college' => $college, 'columns' => $columns, 'rows' => $rows];

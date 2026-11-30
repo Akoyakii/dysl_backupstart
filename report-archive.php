@@ -49,8 +49,8 @@ try {
             !is_string($college) || strlen($college) > 1024) {
             stopRequest(400, 'Choose valid report filters.');
         }
-        if ($type === 'college-semester-summary') {
-            $groupBy = $_POST['group_by'] ?? 'college-semester';
+        if ($type === 'college-semester-summary' || isset(FIXED_SUMMARY_GROUPS[$type])) {
+            $groupBy = FIXED_SUMMARY_GROUPS[$type] ?? ($_POST['group_by'] ?? 'college-semester');
             $metrics = $_POST['metrics'] ?? [];
             $scholarship = $_POST['scholarship'] ?? '';
             if (!is_string($groupBy) || !isset(SUMMARY_GROUPS[$groupBy]) || !is_array($metrics) || !$metrics ||
@@ -67,8 +67,9 @@ try {
         session_write_close();
         $previewRecords = $records = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
+        $records['catalog'] = scholarshipCatalog($db);
         $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college, $groupBy, $metrics, $scholarship);
-        if ($type === 'college-semester-summary') {
+        if ($type === 'college-semester-summary' || isset(FIXED_SUMMARY_GROUPS[$type])) {
             $snapshot['group_by'] = $groupBy;
             $snapshot['metrics'] = $metrics;
             $snapshot['scholarship'] = $scholarship;
@@ -166,7 +167,9 @@ try {
         }
         $previewRecords = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
-        $snapshot = buildReportSnapshot($type, $previewRecords, $audit, '', '');
+        $reportRecords = $previewRecords;
+        $reportRecords['catalog'] = scholarshipCatalog($db);
+        $snapshot = buildReportSnapshot($type, $reportRecords, $audit, '', '');
         $title = $reportTitles[$type];
         $previewQuery = 'preview=' . rawurlencode($type);
         $downloadUrl = 'records?report=' . rawurlencode($type);
@@ -271,7 +274,7 @@ require __DIR__ . '/config.php';
                 </select>
             </label>
             <fieldset class="rounded-xl border p-4 sm:col-span-2 lg:col-span-4 dark:border-slate-700">
-                <legend class="px-2 text-sm font-semibold">College and Semester Summary options</legend>
+                <legend class="px-2 text-sm font-semibold">Summary report options</legend>
                 <label class="mb-3 block text-sm font-semibold">Scholarship
                     <select name="scholarship" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
                         <option value="">All scholarships</option>
@@ -280,7 +283,7 @@ require __DIR__ . '/config.php';
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label class="block text-sm font-semibold">Group by
+                <label class="block text-sm font-semibold">Group by (College and Semester Summary only)
                     <select name="group_by" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
                         <?php foreach (['college-semester' => 'College and semester', 'semester' => 'Semester', 'college' => 'College', 'year' => 'School year', 'scholarship' => 'Scholarship', 'total' => 'Overall totals'] as $value => $label): ?>
                             <option value="<?= reportText($value) ?>"<?= $value === ($snapshot['group_by'] ?? 'college-semester') ? ' selected' : '' ?>><?= reportText($label) ?></option>

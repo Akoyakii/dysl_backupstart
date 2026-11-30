@@ -824,19 +824,24 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
     $decision = $request['awardDecision'] ?? '';
     $replacement = $request['replacementAwards'] ?? [];
     if (!in_array($decision, ['', 'keep', 'change'], true) ||
-        ($decision !== '' && ($imported || count(array_unique($ids)) !== 1))) {
-        throw new InvalidArgumentException('Choose one student manually to keep or change awards.');
+        ($decision !== '' && $imported)) {
+        throw new InvalidArgumentException('Select students manually to keep or change awards together.');
     }
-    if ($decision === 'change') {
-        if (!is_array($replacement) || !$replacement || count($replacement) > 3) {
+    $individual = $request['studentAwards'] ?? [];
+    if (!is_array($individual) || ($imported && $individual) || array_diff(array_keys($individual), $ids)) {
+        throw new InvalidArgumentException('Choose awards only for manually selected students.');
+    }
+    $awardSets = array_values($individual);
+    if ($decision === 'change') $awardSets[] = $replacement;
+    foreach ($awardSets as $set) {
+        if (!is_array($set) || !$set || count($set) > 3) {
             throw new InvalidArgumentException('Choose between one and three awards.');
         }
-        foreach ($replacement as $name) {
+        foreach ($set as $name) {
             if (!is_string($name) || !isset($byName[$name]) || !empty($byName[$name][6])) {
                 throw new InvalidArgumentException('Choose active scholarships.');
             }
         }
-        $replacement = array_values(array_unique($replacement));
     }
     $previousYear = $term === '1st Semester'
         ? ((int) substr($year, 0, 4) - 1) . "–" . (int) substr($year, 0, 4) : $year;
@@ -887,8 +892,8 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
                 $names[$name] = true;
             }
         }
-        if ($decision === 'change') {
-            $names = array_fill_keys($replacement, true);
+        if (isset($individual[$id]) || $decision === 'change') {
+            $names = array_fill_keys($individual[$id] ?? $replacement, true);
             $needsReview = false;
         }
         if ($needsReview || !$names) {

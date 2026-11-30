@@ -360,6 +360,57 @@ function closeViewModal() {
     modal.classList.remove("flex");
 }
 
+function reviewRenewalStudents(form) {
+    const panel = document.getElementById("renewalStudentReview");
+    const ids = new Set(form.elements.students.value.split(/\r?\n/).map(id => id.trim()).filter(Boolean));
+    for (const row of [...panel.children]) {
+        if (!ids.has(row.dataset.id)) row.remove();
+    }
+    const existing = new Set([...panel.children].map(row => row.dataset.id));
+    const catalog = (window.scholarshipCatalog || []).filter(item => !item[6]);
+    for (const id of ids) {
+        if (existing.has(id)) continue;
+        const student = scholars.find(item => item.id === id);
+        if (!student) continue;
+        const row = document.createElement("details");
+        row.dataset.id = id;
+        row.className = "rounded-xl border bg-white p-3 dark:border-slate-700 dark:bg-slate-900";
+        const summary = document.createElement("summary");
+        summary.className = "cursor-pointer text-sm font-semibold";
+        summary.textContent = displayScholarName(student.name) + " | " + id;
+        row.append(summary);
+        const current = document.createElement("p");
+        current.className = "my-2 text-xs text-slate-500";
+        current.textContent = "Profile awards: " + (student.scholarship || []).join(", ");
+        row.append(current);
+        const label = document.createElement("label");
+        const custom = document.createElement("input");
+        custom.type = "checkbox";
+        label.append(custom, " Choose awards for this student");
+        const fields = document.createElement("fieldset");
+        fields.className = "mt-3 grid gap-3 sm:grid-cols-3";
+        fields.disabled = true;
+        custom.addEventListener("change", () => { fields.disabled = !custom.checked; });
+        for (const group of ["External", "Internal", "Athletic"]) {
+            const field = document.createElement("label");
+            field.className = "text-xs font-semibold";
+            field.textContent = group;
+            const select = document.createElement("select");
+            select.className = "mt-1 block w-full rounded-lg border px-2 py-2 text-sm dark:bg-slate-900";
+            select.add(new Option("None", ""));
+            for (const [name, category] of catalog) {
+                const kind = ["TES", "TDP"].includes(name) ? "External" :
+                    ["DISTRICT","PROVINCIAL","INTERNATIONAL"].includes(String(category).toUpperCase()) ? "Athletic" : "Internal";
+                if (kind === group) select.add(new Option(name, name, false, (student.scholarship || []).includes(name)));
+            }
+            field.append(select);
+            fields.append(field);
+        }
+        row.append(label, fields);
+        panel.append(row);
+    }
+}
+
 function renderRenewalStudentMatches() {
     const awards = document.getElementById("renewalAwards");
     if (awards) {
@@ -374,6 +425,7 @@ function renderRenewalStudentMatches() {
     const search = document.getElementById("renewalStudentSearch");
     const output = document.getElementById("renewalStudentMatches");
     if (!search || !output) return;
+    reviewRenewalStudents(search.form);
     const query = search.value.trim().toLowerCase();
     output.replaceChildren();
     if (query.length < 2) return;
@@ -418,11 +470,23 @@ async function submitEnrollmentRenewals(event) {
     if (button.disabled) return;
     const data = new FormData(form);
     const studentIds = String(data.get("students") || "").trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const studentAwards = {};
+    for (const row of form.querySelectorAll("#renewalStudentReview details")) {
+        if (!row.querySelector("input").checked) continue;
+        const names = [...row.querySelectorAll("select")].map(select => select.value).filter(Boolean);
+        if (!names.length) {
+            row.open = true;
+            row.querySelector("select").focus();
+            showToast("Choose an award for " + row.dataset.id + ".");
+            return;
+        }
+        studentAwards[row.dataset.id] = names;
+    }
     const file = data.get("roster");
-    const awardDecision = data.get("awardDecision");
+    const awardDecision = data.get("awardDecision") || (file?.name ? "" : "keep");
     const replacementAwards = data.getAll("renewalAwards");
-    if (awardDecision && (file?.name || new Set(studentIds).size !== 1 || (awardDecision === "change" && !replacementAwards.length))) {
-        showToast("Choose one student manually and select replacement awards when changing the award.");
+    if (awardDecision && (file?.name || !studentIds.length || (awardDecision === "change" && !replacementAwards.length))) {
+        showToast("Add students manually and choose replacement awards if changing them.");
         return;
     }
     if (file?.name && (studentIds.length || file.size > 256000 || !/\.(csv|json)$/i.test(file.name))) {
@@ -435,7 +499,7 @@ async function submitEnrollmentRenewals(event) {
     try {
         const records = await requestRecords({
             action: "renew-enrolled", year: data.get("year"), semester: data.get("semester"),
-            studentIds, verified: data.has("verified"), awardDecision, replacementAwards,
+            studentIds, studentAwards, verified: data.has("verified"), awardDecision, replacementAwards,
             ...(file?.name ? {roster: await file.text(), rosterFormat: file.name.split(".").pop().toLowerCase()} : {})
         });
         const result = records.renewalSummary;

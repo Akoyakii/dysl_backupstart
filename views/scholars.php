@@ -37,12 +37,12 @@
         <span>Enrollment and scholarship renewals</span>
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>
-    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Renewals require verified enrollment for the active term and an approved award in the previous term.</p>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Confirm Regular enrollment for the active term. Open a selected student to review their scholarships and choose awards for the new term.</p>
 
-    <div class="mt-5 grid gap-6 xl:grid-cols-2">
+    <div class="mt-5 grid gap-5">
         <?php if ($isAdmin): ?>
         <section class="rounded-2xl border bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <h2 class="font-bold">Renew from a verified enrollment roster</h2>
+            <h2 class="font-bold">Enroll students for the active term</h2>
             <form data-submit="submitEnrollmentRenewals" class="mt-4 grid gap-3">
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label class="text-sm font-semibold">Roster school year
@@ -54,10 +54,11 @@
                         </select>
                     </label>
                 </div>
-                <label class="text-sm font-semibold">Enrollment export (CSV or JSON)
+                <details class="rounded-xl border p-3"><summary class="cursor-pointer text-sm font-semibold">Import an enrollment roster</summary><label class="mt-3 block text-sm font-semibold">Enrollment export (CSV or JSON)
                     <input type="file" name="roster" accept=".csv,.json" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     <span class="mt-1 block text-xs font-normal text-slate-500">Use student_id, school_year, semester, and enrollment_status. Only Regular students for the selected term are imported.</span>
                 </label>
+                </details>
                 <fieldset class="space-y-3 rounded-xl border p-3 dark:border-slate-700">
                     <legend class="px-1 text-sm font-semibold">Select students manually</legend>
                     <label class="block text-sm font-semibold">Search by name or student ID
@@ -65,33 +66,34 @@
                             placeholder="e.g. 2025-01xxx or Dela Cruz" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     </label>
                     <div id="renewalStudentMatches" class="max-h-52 space-y-1 overflow-y-auto text-sm" aria-live="polite"></div>
-                    <label class="block text-sm font-semibold">Selected student IDs
+                    <details><summary class="cursor-pointer text-sm">Paste or remove student IDs</summary><label class="block text-sm font-semibold">Selected student IDs
                         <textarea name="students" data-input="renderRenewalStudentMatches" rows="4" placeholder="Add students above or enter one ID per line" class="mt-1 block w-full rounded-xl border px-3 py-2"></textarea>
                     </label>
+                    </details>
+                    <div id="renewalStudentReview" class="grid gap-2"></div>
                 </fieldset>
                 <details class="rounded-xl border p-3 dark:border-slate-700">
-                    <summary class="cursor-pointer text-sm font-semibold">Choose awards for one student</summary>
+                    <summary class="cursor-pointer text-sm font-semibold">Batch award settings</summary>
                     <label class="mt-3 block text-sm">Decision
                         <select name="awardDecision" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:bg-slate-900">
-                            <option value="">Use standard renewal checks</option>
-                            <option value="keep">Keep previous awards</option>
+                            <option value="">Keep previous awards (roster imports use standard checks)</option>
                             <option value="change">Use selected awards</option>
                         </select>
                     </label>
                     <label class="mt-3 block text-sm">Replacement awards
                         <select id="renewalAwards" name="renewalAwards" multiple size="5" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:bg-slate-900"></select>
                     </label>
-                    <p class="mt-2 text-xs text-slate-500">For a manual renewal, select one student and confirm the awards they qualify for this term.</p>
+                    <p class="mt-2 text-xs text-slate-500">Keep renews each student's own previous awards. Use selected awards applies the same set to every student you added manually. Individual award choices override this setting.</p>
                 </details>
                 <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required class="mt-1">I verified the export or confirmed that the manually selected students are enrolled as Regular for this term.</label>
-                <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Import and reassess</button>
+                <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Confirm enrollment and renew</button>
             </form>
             <div id="enrollmentRenewalResult" class="mt-3 text-sm" aria-live="polite"></div>
         </section>
         <?php endif; ?>
 
         <section class="rounded-2xl border bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <h2 class="font-bold">2. Renewal queue</h2>
+            <h2 class="font-bold">Renewal queue</h2>
             <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label class="text-xs font-semibold">Target year
                     <select id="renewalQueueYear" data-change="renderRenewalQueue" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"><option value="">All years</option></select>

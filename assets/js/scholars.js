@@ -376,24 +376,32 @@ function enrolledRenewalIds(form) {
 }
 
 function updateRenewalScholarshipOptions(selects, catalog) {
-    const selected = new Set(selects.flatMap(select => Array.from(select.selectedOptions, opt => opt.value)));
-    const athletic = item => ["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(String(item[1]).toUpperCase());
-    const rate = item => /^\d+(?:\.\d+)?%$/.test(String(item[4]).trim()) ? parseFloat(item[4]) : 0;
-    const chosen = catalog.filter(item => selected.has(item[0]));
-    const total = chosen.filter(item => !athletic(item)).reduce((sum, item) => sum + rate(item), 0);
     const byName = new Map(catalog.map(item => [item[0], item]));
+    const picked = selects.flatMap(select => Array.from(select.selectedOptions)).find(option =>
+        option.dataset.wasSelected === "false" && isFullInternal(byName.get(option.value)));
+    if (picked) {
+        const removed = [];
+        for (const select of selects) {
+            for (const option of Array.from(select.selectedOptions)) {
+                const item = byName.get(option.value);
+                if (option === picked || !item || scholarshipGroup(item) === "External") continue;
+                removed.push(option.value);
+                if (select.multiple) option.selected = false;
+                else select.value = "";
+            }
+        }
+        if (removed.length) showToast("Replaced: " + removed.join(", "));
+    }
+    const selected = new Set(selects.flatMap(select => Array.from(select.selectedOptions, opt => opt.value)));
+    const chosen = catalog.filter(item => selected.has(item[0]));
     for (const select of selects) {
         for (const option of select.options) {
             const item = byName.get(option.value);
             if (!item) continue;
             const other = chosen.filter(entry => entry[0] !== item[0] &&
                 (select.multiple || !Array.from(select.selectedOptions).some(opt => opt.value === entry[0])));
-            option.disabled = (athletic(item) && total >= 100) ||
-                (!option.selected && (other.some(entry => rate(entry) === 100) || (rate(item) === 100 && other.length > 0)));
-            if (option.disabled && option.selected) {
-                option.selected = false;
-                if (!select.multiple) select.value = "";
-            }
+            option.disabled = !option.selected && scholarshipConflicts(item, other);
+            option.dataset.wasSelected = String(option.selected);
         }
     }
 }
@@ -437,8 +445,7 @@ function reviewRenewalStudents(form, enrolled) {
             select.className = "mt-1 block w-full rounded-lg border px-2 py-2 text-sm dark:bg-slate-900";
             select.add(new Option("None", ""));
             for (const [name, category] of catalog) {
-                const kind = ["TES", "TDP"].includes(name) ? "External" :
-                    ["DISTRICT","PROVINCIAL","INTERNATIONAL"].includes(String(category).toUpperCase()) ? "Athletic" : "Internal";
+                const kind = scholarshipGroup([name, category]);
                 if (kind === group) select.add(new Option(name, name, false, (student.scholarship || []).includes(name)));
             }
             field.append(select);

@@ -373,20 +373,12 @@ function renderScholarshipPicker(initialSelection){
         }
     });
     
-    const selectedExternal = [...selected].some(name => groups && (catalog.find(item => item[0] === name)?.[1] === "External and Government Grants"));
-    const selectedInternal = [...selected].some(name => {
-        const category = catalog.find(item => item[0] === name)?.[1];
-        return category && category !== "External and Government Grants" && !["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(category);
-    });
-    const selectedAthletic = [...selected].some(name => ["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(catalog.find(item => item[0] === name)?.[1]));
-    const selectedFull = [...selected].some(name => catalog.find(item => item[0] === name)?.[4] === "100%");
-    const categoryFor = item => item[1] === "External and Government Grants" ? "external" : (["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(item[1]) ? "athletic" : "internal");
     const visibleOptions = Object.entries(groups).map(([category, items]) => `
         <details class="border-b last:border-b-0 dark:border-slate-700">
             <summary class="cursor-pointer list-none bg-slate-100 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:bg-slate-800">${escapeHtml(category)} <span class="float-right text-xs">⌄</span></summary>
             ${items.map(s => `
                 <label class="scholarship-option flex cursor-pointer items-start gap-3 px-4 py-3">
-                    <input type="checkbox" name="scholarship[]" value="${escapeHtml(s[0])}" ${selected.has(s[0]) ? "checked" : ""} ${(!selected.has(s[0]) && ((categoryFor(s) === "external" && selectedExternal) || (categoryFor(s) === "internal" && selectedInternal) || (categoryFor(s) === "athletic" && selectedAthletic) || (categoryFor(s) === "athletic" && selectedFull) || (selectedExternal && selectedInternal))) ? "disabled" : ""} data-change="updateSelectedScholarships">
+                    <input type="checkbox" name="scholarship[]" value="${escapeHtml(s[0])}" ${selected.has(s[0]) ? "checked" : ""} data-change="updateSelectedScholarships">
                     <span class="min-w-0 flex-1">
                         <span class="block text-sm font-bold">${escapeHtml(s[0])}</span>
                         <span class="mt-0.5 block text-xs text-slate-500">${escapeHtml(s[2])}</span>
@@ -403,7 +395,19 @@ function renderScholarshipPicker(initialSelection){
     updateSelectedScholarships();
 }
 
-function updateSelectedScholarships(){
+function updateSelectedScholarships(event, control) {
+    const byName = new Map((window.scholarshipCatalog || []).map(item => [item[0], item]));
+    if (control?.checked && isFullInternal(byName.get(control.value))) {
+        const removed = [];
+        for (const box of document.querySelectorAll('input[name="scholarship[]"]:checked')) {
+            const item = byName.get(box.value);
+            if (box !== control && item && scholarshipGroup(item) !== "External") {
+                box.checked = false;
+                removed.push(box.value);
+            }
+        }
+        if (removed.length) showToast("Replaced: " + removed.join(", "));
+    }
     const selected = [...document.querySelectorAll('input[name="scholarship[]"]:checked')].map(x => x.value);
     const count = document.getElementById("selectedScholarshipCount");
     const info = document.getElementById("selectedScholarshipInfo");
@@ -432,21 +436,30 @@ function updateSelectedScholarships(){
             }
         }
     }
-    const byName = new Map((window.scholarshipCatalog || []).map(item => [item[0], item]));
-    const hasExternal = selected.some(name => byName.get(name)?.[1] === "External and Government Grants");
-    const hasInternal = selected.some(name => {
-        const category = byName.get(name)?.[1];
-        return category && category !== "External and Government Grants" && !["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(category);
-    });
-    const hasAthletic = selected.some(name => ["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(byName.get(name)?.[1]));
-    const hasFull = selected.some(name => byName.get(name)?.[4] === "100%");
+    const chosen = selected.map(name => byName.get(name)).filter(Boolean);
     document.querySelectorAll('input[name="scholarship[]"]').forEach(input => {
-        if (input.checked) return;
-        const category = byName.get(input.value)?.[1];
-        const external = category === "External and Government Grants";
-        const internal = category && !external && !["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(category);
-        const athletic = ["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(category);
-        input.disabled = (external && hasExternal) || (internal && hasInternal) || (athletic && hasAthletic) || (athletic && hasFull) || (hasExternal && hasInternal);
+        const item = byName.get(input.value);
+        input.disabled = !input.checked && item && scholarshipConflicts(item, chosen);
+    });
+}
+
+function scholarshipGroup(item) {
+    if (["TES", "TDP"].includes(item[0]) || item[1] === "External and Government Grants") return "External";
+    return ["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(String(item[1]).toUpperCase()) ? "Athletic" : "Internal";
+}
+
+function isFullInternal(item) {
+    return !!item && scholarshipGroup(item) === "Internal" && /^100(?:\.0+)?%$/.test(String(item[4]).trim());
+}
+
+function scholarshipConflicts(item, others) {
+    if (isFullInternal(item)) return false;
+    const group = scholarshipGroup(item);
+    const full = entry => /^100(?:\.0+)?%$/.test(String(entry[4]).trim());
+    return others.some(other => {
+        const otherGroup = scholarshipGroup(other);
+        return group === otherGroup ||
+            (group !== "External" && otherGroup !== "External" && (full(item) || full(other)));
     });
 }
 

@@ -241,18 +241,15 @@ function validateScholarshipRules(array $names, array $catalog, array $existingH
     $external = 0;
     $inHouse = 0;
     $athletic = 0;
-    $nonAthleticRate = 0;
     $hasFull = false;
     foreach ($names as $name) {
         $item = $byName[$name] ?? null;
         if (!$item) continue;
         $cat = $item[1];
         $benefit = $item[4];
-        if (!in_array(strtoupper($cat), ['DISTRICT', 'PROVINCIAL', 'INTERNATIONAL'], true) && preg_match('/^(\d+(?:\.\d+)?)%$/', trim($benefit), $rate)) {
-            $nonAthleticRate += (float) $rate[1];
-        }
-        if ($benefit === '100%') $hasFull = true;
-        if ($cat === 'External and Government Grants') {
+        $isExternal = hasTesOrTdp([$name]) || $cat === 'External and Government Grants';
+        if (!$isExternal && preg_match('/^100(?:\.0+)?%$/', trim($benefit))) $hasFull = true;
+        if ($isExternal) {
             $external++;
         } elseif (in_array(strtoupper($cat), ['DISTRICT', 'PROVINCIAL', 'INTERNATIONAL'], true)) {
             $athletic++;
@@ -260,11 +257,8 @@ function validateScholarshipRules(array $names, array $catalog, array $existingH
             $inHouse++;
         }
     }
-    if ($athletic && $nonAthleticRate >= 100) {
-        throw new InvalidArgumentException('An athletic scholarship cannot be added when other scholarships reach 100%.');
-    }
-    if ($hasFull && count($names) > 1) {
-        throw new InvalidArgumentException('A student with a 100% full scholarship cannot receive an additional scholarship.');
+    if ($hasFull && $athletic && $inHouse) {
+        throw new InvalidArgumentException('A full internal scholarship and an athletic scholarship cannot be combined.');
     }
     if ($external > 1) {
         throw new InvalidArgumentException('A student may receive at most one external scholarship.');

@@ -159,6 +159,7 @@ function renderScholarships(){
             </details>`;
         }).join("") || emptyScholarships();
     } else {
+        container.className = "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3";
         const groups = new Map();
         for (const item of window.scholarshipCatalog) {
             const code = scholarshipLibraryGroup(item);

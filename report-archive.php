@@ -241,11 +241,11 @@ require __DIR__ . '/config.php';
             <svg aria-hidden="true" class="h-4 w-4 transition-transform group-hover:-translate-x-0.5 group-focus-visible:-translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
             Back to reports
         </a>
-        <h1 class="text-balance text-3xl font-black tracking-tight">Report archive</h1>
+        <h1 class="text-balance text-3xl font-black tracking-tight">Report workspace</h1>
     </div>
     <section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 class="font-bold">Generate a report</h2>
-        <p class="mt-1 text-sm text-slate-600">Each report saves a copy of its results. School year, semester, and college apply to academic reports.</p>
+        <div class="flex items-center justify-between gap-3"><h2 class="font-bold">Build a report</h2><a href="#saved-reports" class="text-sm font-semibold text-dyci-blue dark:text-white">Saved reports &darr;</a></div>
+        <p class="mt-1 text-sm text-slate-600">Preview the filtered results or save a dated copy to the archive.</p>
         <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
@@ -283,7 +283,7 @@ require __DIR__ . '/config.php';
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label class="block text-sm font-semibold">Group by (College and Semester Summary only)
+                <label class="block text-sm font-semibold">Group by
                     <select name="group_by" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
                         <?php foreach (['college-semester' => 'College and semester', 'semester' => 'Semester', 'college' => 'College', 'year' => 'School year', 'scholarship' => 'Scholarship', 'total' => 'Overall totals'] as $value => $label): ?>
                             <option value="<?= reportText($value) ?>"<?= $value === ($snapshot['group_by'] ?? 'college-semester') ? ' selected' : '' ?>><?= reportText($label) ?></option>
@@ -297,8 +297,8 @@ require __DIR__ . '/config.php';
                 </div>
             </fieldset>
             <div class="flex flex-wrap gap-2 sm:col-span-2">
-                <button type="submit" name="intent" value="preview" class="rounded-xl border px-4 py-2.5 text-sm font-bold">Preview report</button>
-                <button type="submit" name="intent" value="save" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Save report</button>
+                <button type="submit" name="intent" value="preview" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Preview report</button>
+                <button type="submit" name="intent" value="save" class="rounded-xl border px-4 py-2.5 text-sm font-bold">Save report</button>
             </div>
         </form>
     </section>
@@ -390,7 +390,7 @@ require __DIR__ . '/config.php';
         </section>
     <?php endif; ?>
     <section id="saved-reports" class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 class="mb-3 font-bold">Saved reports</h2>
+        <h2 id="saved-reports" class="mb-3 scroll-mt-24 font-bold">Saved reports</h2>
         <?php if (!$archives): ?><p class="text-sm text-slate-600">No reports on this page.</p><?php endif; ?>
         <ul class="divide-y dark:divide-slate-800">
             <?php foreach ($archives as $archive): ?>
@@ -409,7 +409,26 @@ require __DIR__ . '/config.php';
     </div>
 </main>
 <script nonce="<?= cspNonce() ?>" src="assets/js/core.js?v=<?= filemtime(__DIR__ . '/assets/js/core.js') ?>"></script>
-<script nonce="<?= cspNonce() ?>">bindWorkspaceControls();</script>
+<script nonce="<?= cspNonce() ?>">
+const builder = document.getElementById("report-builder");
+function updateReportControls() {
+    const type = builder.elements.type.value;
+    const summary = ["college-summary", "semester-summary", "college-semester-summary"].includes(type);
+    const options = builder.querySelector("fieldset");
+    options.hidden = !summary;
+    options.disabled = !summary;
+    for (const name of ["year", "semester", "college", "group_by"]) {
+        const field = builder.elements[name];
+        const visible = name === "group_by" ? type === "college-semester-summary" : type !== "activity-history";
+        field.closest("label").hidden = !visible;
+        field.closest("label").style.display = visible ? "" : "none";
+        field.disabled = !visible;
+    }
+}
+builder.elements.type.addEventListener("change", updateReportControls);
+updateReportControls();
+bindWorkspaceControls();
+</script>
 <?php include __DIR__ . '/includes/export-dialog.php'; ?>
 </body>
 </html>

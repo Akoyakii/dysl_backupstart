@@ -1,7 +1,24 @@
 <section id="reports" class="view" hidden style="display:none">
-<div class="mb-6"><h1 class="text-3xl font-black">Reports & Analytics</h1><p class="text-slate-500">Track which scholarship programs are mainly availed and how assignments change over time.</p></div>
+<header class="mb-5 flex flex-wrap items-center justify-between gap-3"><h1 class="text-3xl font-black">Reports &amp; Analytics</h1>
+<?php if ($canManageRecords): ?><div class="flex flex-wrap gap-2"><a href="report-archive#saved-reports" class="rounded-xl border px-4 py-3 text-sm font-semibold">Saved reports</a><a href="report-archive#report-builder" class="rounded-xl bg-dyci-blue px-4 py-3 text-sm font-bold text-white">Build a report</a></div><?php endif; ?></header>
 <?php if ($canManageRecords): ?>
-<a href="report-archive" class="mb-5 inline-block rounded-xl bg-dyci-blue px-4 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Generate or open archived reports</a>
+<div class="mb-5 grid gap-4 md:grid-cols-3">
+<?php
+$reportSections = [
+    'Funding and decisions' => ['internal-discounts' => 'Internal Scholarship Discounts', 'external-grants' => 'External Grant Decisions'],
+    'Academic summaries' => ['semester-summary' => 'Per-Semester Summary', 'college-summary' => 'College Summary', 'scholarship-summary' => 'Scholarship Summary'],
+    'Records and reference' => ['scholar-master-list' => 'Scholar Master List', 'scholarship-types-summary' => 'Scholarship Types Summary'],
+];
+if ($isAdmin) $reportSections['Records and reference']['activity-history'] = 'Activity History';
+foreach ($reportSections as $heading => $links): ?>
+<section class="rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <h2 class="mb-2 font-bold"><?= htmlspecialchars($heading) ?></h2>
+    <?php foreach ($links as $key => $label): ?>
+    <a class="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-dyci-blue hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800" href="report-archive?preview=<?= $key ?>#report-preview"><?= htmlspecialchars($label) ?><span aria-hidden="true">&rsaquo;</span></a>
+    <?php endforeach; ?>
+</section>
+<?php endforeach; ?>
+</div>
 <details class="mb-5 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <summary class="cursor-pointer font-bold text-dyci-blue dark:text-blue-300">Import student records from Excel</summary>
     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use the Scholar Master List CSV as your column template. The import reads the first sheet and adds new student IDs.</p>
@@ -11,20 +28,6 @@
         </label>
         <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2 text-sm font-bold text-white hover:bg-dyci-blueDark disabled:opacity-60">Import records</button>
     </form>
-</details>
-<details class="mb-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-    <summary class="cursor-pointer font-bold text-dyci-blue dark:text-blue-300">Open reports</summary>
-    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Select a report to view its rows and export it as CSV.</p>
-    <div class="mt-4 grid gap-3 sm:grid-cols-2">
-        <a href="report-archive?preview=scholar-master-list#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">Scholar Master List</a>
-        <a href="report-archive?preview=scholarship-summary#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">Scholarship Summary</a>
-        <a href="report-archive?preview=internal-discounts#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">Internal Scholarship Discounts</a>
-        <a href="report-archive?preview=external-grants#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">External Grant Decisions</a>
-        <a href="report-archive?preview=college-summary#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">College Summary</a>
-        <a href="report-archive?preview=semester-summary#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">Per-Semester Summary</a>
-        <a href="report-archive?preview=scholarship-types-summary#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">Scholarship Types Summary <span class="block text-sm font-normal text-slate-600 dark:text-slate-300">Coverage, benefit rates, status counts, and amount waived</span></a>
-        <?php if ($isAdmin): ?><a href="report-archive?preview=activity-history#report-preview" class="rounded-xl border p-3 font-semibold text-dyci-blue hover:border-dyci-blue dark:border-slate-700 dark:text-blue-300">Activity History <span class="block text-sm font-normal text-slate-600 dark:text-slate-300">Latest 100 audit events and earlier activity</span></a><?php endif; ?>
-    </div>
 </details>
 <?php endif; ?>
 <div class="mb-5 rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">

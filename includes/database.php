@@ -420,11 +420,17 @@ function readSystemSettings(PDO $db): array
 function academicLists(PDO $db): array
 {
     $coverageFees = [];
+    $coverageGroups = ['Tuition', 'Laboratory', 'Miscellaneous', 'Other Fees'];
     try {
         $fees = $db->query("SELECT setting_value FROM system_settings WHERE setting_key LIKE 'coverage-fee:%' ORDER BY setting_value");
         foreach ($fees as $row) {
             $fee = json_decode($row['setting_value'], true);
-            if (is_array($fee)) $coverageFees[] = $fee;
+            if (!is_array($fee) || !is_string($fee['group'] ?? null)) continue;
+            if (($fee['name'] ?? null) === '') {
+                $coverageGroups[] = $fee['group'];
+            } elseif (is_string($fee['name'])) {
+                $coverageFees[] = $fee;
+            }
         }
     } catch (PDOException $error) {
         if ((int) ($error->errorInfo[1] ?? 0) !== 1146) throw $error;
@@ -433,27 +439,34 @@ function academicLists(PDO $db): array
         $departments = $db->query('SELECT id, name, disabled FROM college_departments ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
         $programs = $db->query('SELECT id, code, name, department_id, disabled FROM academic_programs ORDER BY code')->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $error) {
-        if ((int) ($error->errorInfo[1] ?? 0) === 1146) return ['departments' => [], 'programs' => [], 'coverageFees' => $coverageFees];
+        if ((int) ($error->errorInfo[1] ?? 0) === 1146) return ['departments' => [], 'programs' => [], 'coverageFees' => $coverageFees, 'coverageGroups' => $coverageGroups];
         throw $error;
     }
-    return ['departments' => $departments, 'programs' => $programs, 'coverageFees' => $coverageFees];
+    return ['departments' => $departments, 'programs' => $programs, 'coverageFees' => $coverageFees, 'coverageGroups' => $coverageGroups];
 }
 
 function saveAcademicListItem(PDO $db, string $kind, array $input): array
 {
-    if ($kind === 'coverage') {
-        $group = $input['group'] ?? '';
+    if ($kind === 'coverage' || $kind === 'coverage-group') {
         $name = is_string($input['value'] ?? null) ? trim($input['value']) : '';
-        if (!in_array($group, ['Tuition', 'Laboratory', 'Miscellaneous', 'Other Fees'], true) ||
-            !preg_match('/\A[^\x00-\x1F\x7F,·+]{1,80}\z/u', $name)) {
-            throw new InvalidArgumentException('Choose a coverage group and enter a fee name without commas, dots used as separators, or plus signs.');
+        $groups = academicLists($db)['coverageGroups'];
+        $isGroup = $kind === 'coverage-group';
+        if (!preg_match('/\A[^\x00-\x1F\x7F,·+:]{1,80}\z/u', $name)) {
+            throw new InvalidArgumentException('Enter a valid coverage name of up to 80 characters.');
         }
-        $fee = ['group' => $group, 'name' => $name];
-        $key = 'coverage-fee:' . sha1(strtolower($group . ':' . $name));
+        $group = $isGroup ? $name : ($input['group'] ?? '');
+        if ($isGroup && in_array(strtolower($group), array_map('strtolower', $groups), true)) {
+            throw new DomainException('That coverage group already exists.');
+        }
+        if (!$isGroup && !in_array($group, $groups, true)) {
+            throw new InvalidArgumentException('Choose an existing coverage group.');
+        }
+        $fee = ['group' => $group, 'name' => $isGroup ? '' : $name];
+        $key = 'coverage-fee:' . sha1(strtolower($group . ':' . $fee['name']));
         $stmt = $db->prepare('INSERT IGNORE INTO system_settings (setting_key, setting_value, updated_at) VALUES (?, ?, UTC_TIMESTAMP())');
         $stmt->execute([$key, json_encode($fee, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
-        if (!$stmt->rowCount()) throw new DomainException('That coverage fee already exists.');
-        return ['type' => 'coverage', 'group' => $group, 'value' => $name];
+        if (!$stmt->rowCount()) throw new DomainException('That coverage option already exists.');
+        return ['type' => $kind, 'group' => $group, 'value' => $name];
     }
     $value = trim((string) ($input['value'] ?? ''));
     if ($kind === 'department') {

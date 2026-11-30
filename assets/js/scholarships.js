@@ -98,14 +98,17 @@ function renderScholarships(){
     }
     const coverageBox = document.getElementById("scholarshipCoverageOptions");
     const customFees = academicLists.coverageFees || [];
-    const feeSignature = JSON.stringify(customFees);
+    const groups = academicLists.coverageGroups || Object.keys(scholarshipCoverageGroups);
+    const feeSignature = JSON.stringify([groups, customFees]);
     if (coverageBox && coverageBox.dataset.fees !== feeSignature) {
         coverageBox.dataset.fees = feeSignature;
         const selected = new Set([...coverageBox.querySelectorAll('input:checked')].map(input => input.value));
         const saved = [...coverageBox.querySelectorAll('[data-saved-coverage]')];
-        coverageBox.innerHTML = Object.entries(scholarshipCoverageGroups).map(([group, defaults]) => {
+        coverageBox.innerHTML = groups.map(group => {
+            const defaults = Object.hasOwn(scholarshipCoverageGroups, group) ? scholarshipCoverageGroups[group] : [];
             const values = [...new Set([...defaults, ...customFees.filter(fee => fee.group === group).map(fee => fee.name)])];
-            if (values.length === 1) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}"> <span>${escapeHtml(group)}</span></label>`;
+            if (!values.length) return `<div class="rounded-lg border px-3 py-2 text-xs dark:border-slate-700"><b>${escapeHtml(group)}</b><p class="text-slate-500">No fees added</p></div>`;
+            if (values.length === 1 && values[0] === group) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}"> <span>${escapeHtml(group)}</span></label>`;
             return `<details class="rounded-lg border dark:border-slate-700">
                 <summary class="cursor-pointer px-3 py-2 text-xs font-semibold">${escapeHtml(group)}</summary>
                 <div class="grid gap-2 border-t p-3 dark:border-slate-700">

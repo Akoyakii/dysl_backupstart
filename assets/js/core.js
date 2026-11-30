@@ -454,6 +454,7 @@ function renderAcademicLists() {
     render("programList", academicLists.programs || [], "program", "programs");
     const fees = document.getElementById("coverageFeeList");
     if (fees) {
+        updateSelectOptions("coverageFeeGroup", "Select a group", academicLists.coverageGroups || ["Tuition", "Laboratory", "Miscellaneous", "Other Fees"]);
         const page = tablePage("coverageFeePages", academicLists.coverageFees || [], [], renderAcademicLists);
         fees.innerHTML = page.map(fee => `<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
             <b>${escapeHtml(fee.name)}</b><span class="text-slate-500">${escapeHtml(fee.group)}</span></li>`).join("")
@@ -483,7 +484,13 @@ async function submitAcademicItem(event) {
     const form = event.target, data = new FormData(form), item = {value: (data.get("value") || "").trim()};
     if (data.get("code")) item.code = (data.get("code") || "").trim();
     if (data.get("group")) item.group = data.get("group");
-    try { await requestRecords({action: "add-academic-item", kind: data.get("kind"), item}); form.reset(); showToast("Academic item added."); }
+    const kind = data.get("kind");
+    try {
+        await requestRecords({action: "add-academic-item", kind, item});
+        form.reset();
+        if (kind === "coverage-group") document.getElementById("coverageFeeGroup").value = item.value;
+        showToast(kind === "coverage-group" ? "Coverage group added." : kind === "coverage" ? "Coverage fee added." : "Academic item added.");
+    }
     catch (error) { showToast(error.message); }
 }
 

@@ -127,9 +127,8 @@ function renderScholarships(){
     
     document.getElementById("scholarshipCount").textContent = results.length;
     const isList = scholarshipViewMode === "list";
-    const page = isList ? tablePage("scholarshipLibraryPagination", results, [q, filter], renderScholarships) : results;
     const pagination = document.getElementById("scholarshipLibraryPagination");
-    if (pagination && !isList) pagination.hidden = true;
+    if (pagination) pagination.hidden = true;
     
     
     const canEdit = Boolean(document.getElementById("addScholarshipPanel"));
@@ -140,7 +139,13 @@ function renderScholarships(){
         : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3";
 
     if (isList) {
-        container.innerHTML = page.map(s => {
+        const groups = new Map();
+        for (const item of results) {
+            const group = scholarshipLibraryGroup(item);
+            if (!groups.has(group)) groups.set(group, []);
+            groups.get(group).push(item);
+        }
+        const renderEntry = s => {
             const detail = scholarshipLibraryDetails(s);
             const isDisabled = Boolean(s[6]);
             return `<details class="group ${isDisabled ? "opacity-60" : ""}">
@@ -161,6 +166,16 @@ function renderScholarships(){
                     ${canEdit ? `<div class="flex flex-wrap items-center gap-2 md:justify-end"><button type="button" data-click="editScholarshipType" data-scholarship-name="${escapeHtml(s[0])}" aria-label="Edit ${escapeHtml(s[0])}" class="rounded-lg border border-dyci-blue/30 px-3 py-1.5 text-xs font-bold text-dyci-blue hover:bg-dyci-blue/5 dark:text-blue-300">Edit</button><button type="button" data-click="deleteScholarship" data-scholarship-name="${escapeHtml(s[0])}" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950">Delete</button></div>` : ""}
                 </div>
             </details>`;
+        };
+        container.innerHTML = [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([group, items]) => {
+            items.sort((a, b) => a[0].localeCompare(b[0], undefined, {numeric: true}));
+            return `<details ${q || filter ? "open" : ""}>
+                <summary class="cursor-pointer px-5 py-4 font-bold hover:bg-slate-50 dark:hover:bg-slate-800">
+                    ${escapeHtml(group)}
+                    <span class="ml-2 text-xs font-medium text-slate-500">${items.length} scholarship option${items.length === 1 ? "" : "s"}</span>
+                </summary>
+                <div class="divide-y border-t dark:divide-slate-800 dark:border-slate-800">${items.map(renderEntry).join("")}</div>
+            </details>`;
         }).join("") || emptyScholarships();
     } else {
         const groups = new Map();
@@ -169,7 +184,7 @@ function renderScholarships(){
             if (!groups.has(code)) groups.set(code, []);
             groups.get(code).push(item);
         }
-        const visibleGroups = new Set(page.map(scholarshipLibraryGroup));
+        const visibleGroups = new Set(results.map(scholarshipLibraryGroup));
         const dialog = document.getElementById("scholarshipGroupDialog");
         const renderGroup = code => {
             const items = [...(groups.get(code) || [])].sort((a, b) => a[0].localeCompare(b[0], undefined, {numeric: true}));

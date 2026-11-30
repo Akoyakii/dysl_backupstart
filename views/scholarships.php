@@ -56,4 +56,15 @@
     <div id="scholarshipGroupItems" class="max-h-[65dvh] space-y-3 overflow-y-auto p-5"></div>
 </dialog>
 <nav id="scholarshipLibraryPagination" aria-label="Scholarship library pages" class="table-pagination mt-4" hidden></nav>
+<?php if ($canManageRecords): ?>
+<dialog id="deleteScholarshipDialog" aria-labelledby="deleteScholarshipTitle" class="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl border bg-white p-6 shadow-xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+    <h2 id="deleteScholarshipTitle" class="text-xl font-bold">Delete scholarship?</h2>
+    <p class="mt-2 text-sm text-slate-500"><strong data-delete-name></strong> will be removed from the library.</p>
+    <p role="alert" class="mt-2 text-sm text-rose-700 dark:text-rose-300"></p>
+    <form data-submit="confirmDeleteScholarship" class="mt-5 flex justify-end gap-3">
+        <button type="submit" value="cancel" autofocus class="rounded-xl border px-4 py-2 text-sm font-semibold dark:border-slate-700">Cancel</button>
+        <button type="submit" value="delete" class="rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-800">Delete scholarship</button>
+    </form>
+</dialog>
+<?php endif; ?>
 </section>

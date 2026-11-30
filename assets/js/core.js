@@ -87,7 +87,7 @@ function bindRecordControls() {
             formatStudentId: (_event, input) => formatStudentId(input),
             renderRenewalSources, renderRenewalQueue,
         },
-        submit: {submitScholar, submitScholarshipType, importScholarSpreadsheet, submitCarryOverRenewals, submitSystemSettings, submitAcademicItem}
+        submit: {submitScholar, submitScholarshipType, confirmDeleteScholarship, importScholarSpreadsheet, submitCarryOverRenewals, submitSystemSettings, submitAcademicItem}
     };
     Object.entries(actions).forEach(([type, handlers]) => {
         document.addEventListener(type, event => {
@@ -447,10 +447,18 @@ function renderAcademicLists() {
     const render = (id, items, kind, label) => {
         const box = document.getElementById(id);
         if (!box) return;
-        box.innerHTML = items.length ? items.map(item => `<div class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm dark:border-slate-700 ${item.disabled ? "opacity-50" : ""}"><span><b>${escapeHtml(kind === "program" ? item.code : item.name)}</b>${kind === "program" ? ` <span class="text-slate-500">${escapeHtml(item.name)}</span>` : ""}</span><span class="flex gap-3"><button type="button" data-click="toggleAcademicItem" data-kind="${kind}" data-id="${item.id}" data-disabled="${item.disabled ? "false" : "true"}" class="text-xs font-bold text-dyci-blue dark:text-blue-300">${item.disabled ? "Enable" : "Disable"}</button><button type="button" data-click="deleteAcademicItem" data-kind="${kind}" data-id="${item.id}" class="text-xs font-bold text-rose-700 dark:text-rose-300">Remove</button></span></div>`).join("") : `<p class="text-sm text-slate-500">No ${label} added yet.</p>`;
+        const page = tablePage(id + "Pages", items, [], renderAcademicLists);
+        box.innerHTML = page.length ? page.map(item => `<div class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm dark:border-slate-700 ${item.disabled ? "opacity-50" : ""}"><span><b>${escapeHtml(kind === "program" ? item.code : item.name)}</b>${kind === "program" ? ` <span class="text-slate-500">${escapeHtml(item.name)}</span>` : ""}</span><span class="flex gap-3"><button type="button" data-click="toggleAcademicItem" data-kind="${kind}" data-id="${item.id}" data-disabled="${item.disabled ? "false" : "true"}" class="text-xs font-bold text-dyci-blue dark:text-blue-300">${item.disabled ? "Enable" : "Disable"}</button><button type="button" data-click="deleteAcademicItem" data-kind="${kind}" data-id="${item.id}" class="text-xs font-bold text-rose-700 dark:text-rose-300">Remove</button></span></div>`).join("") : `<p class="text-sm text-slate-500">No ${label} added yet.</p>`;
     };
     render("departmentList", academicLists.departments || [], "department", "departments");
     render("programList", academicLists.programs || [], "program", "programs");
+    const fees = document.getElementById("coverageFeeList");
+    if (fees) {
+        const page = tablePage("coverageFeePages", academicLists.coverageFees || [], [], renderAcademicLists);
+        fees.innerHTML = page.map(fee => `<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
+            <b>${escapeHtml(fee.name)}</b><span class="text-slate-500">${escapeHtml(fee.group)}</span></li>`).join("")
+            || '<li class="px-3 py-2 text-sm text-slate-500">No custom coverage fees added.</li>';
+    }
     const course = document.querySelector('#scholarForm select[name="course"]');
     const program = document.querySelector('#scholarForm select[name="program"]');
     if (course && academicLists.departments?.length) { const current = course.value; course.replaceChildren(new Option("Select College", ""), ...academicLists.departments.filter(x => !x.disabled).map(x => new Option(x.name, x.name))); course.value = current; }
@@ -474,6 +482,7 @@ async function submitAcademicItem(event) {
     event.preventDefault();
     const form = event.target, data = new FormData(form), item = {value: (data.get("value") || "").trim()};
     if (data.get("code")) item.code = (data.get("code") || "").trim();
+    if (data.get("group")) item.group = data.get("group");
     try { await requestRecords({action: "add-academic-item", kind: data.get("kind"), item}); form.reset(); showToast("Academic item added."); }
     catch (error) { showToast(error.message); }
 }

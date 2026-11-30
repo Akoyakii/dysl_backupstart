@@ -419,18 +419,42 @@ function readSystemSettings(PDO $db): array
 
 function academicLists(PDO $db): array
 {
+    $coverageFees = [];
+    try {
+        $fees = $db->query("SELECT setting_value FROM system_settings WHERE setting_key LIKE 'coverage-fee:%' ORDER BY setting_value");
+        foreach ($fees as $row) {
+            $fee = json_decode($row['setting_value'], true);
+            if (is_array($fee)) $coverageFees[] = $fee;
+        }
+    } catch (PDOException $error) {
+        if ((int) ($error->errorInfo[1] ?? 0) !== 1146) throw $error;
+    }
     try {
         $departments = $db->query('SELECT id, name, disabled FROM college_departments ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
         $programs = $db->query('SELECT id, code, name, department_id, disabled FROM academic_programs ORDER BY code')->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $error) {
-        if ((int) ($error->errorInfo[1] ?? 0) === 1146) return ['departments' => [], 'programs' => []];
+        if ((int) ($error->errorInfo[1] ?? 0) === 1146) return ['departments' => [], 'programs' => [], 'coverageFees' => $coverageFees];
         throw $error;
     }
-    return ['departments' => $departments, 'programs' => $programs];
+    return ['departments' => $departments, 'programs' => $programs, 'coverageFees' => $coverageFees];
 }
 
 function saveAcademicListItem(PDO $db, string $kind, array $input): array
 {
+    if ($kind === 'coverage') {
+        $group = $input['group'] ?? '';
+        $name = is_string($input['value'] ?? null) ? trim($input['value']) : '';
+        if (!in_array($group, ['Tuition', 'Laboratory', 'Miscellaneous', 'Other Fees'], true) ||
+            !preg_match('/\A[^\x00-\x1F\x7F,·+]{1,80}\z/u', $name)) {
+            throw new InvalidArgumentException('Choose a coverage group and enter a fee name without commas, dots used as separators, or plus signs.');
+        }
+        $fee = ['group' => $group, 'name' => $name];
+        $key = 'coverage-fee:' . sha1(strtolower($group . ':' . $name));
+        $stmt = $db->prepare('INSERT IGNORE INTO system_settings (setting_key, setting_value, updated_at) VALUES (?, ?, UTC_TIMESTAMP())');
+        $stmt->execute([$key, json_encode($fee, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+        if (!$stmt->rowCount()) throw new DomainException('That coverage fee already exists.');
+        return ['type' => 'coverage', 'group' => $group, 'value' => $name];
+    }
     $value = trim((string) ($input['value'] ?? ''));
     if ($kind === 'department') {
         if ($value === '' || strlen($value) > 160) throw new InvalidArgumentException('Enter a college or department name up to 160 characters.');

@@ -97,8 +97,14 @@ function renderScholarships(){
         if (codeCategories.has(selectedCode)) categorySelect.value = selectedCode;
     }
     const coverageBox = document.getElementById("scholarshipCoverageOptions");
-    if (coverageBox && !coverageBox.childElementCount) {
-        coverageBox.innerHTML = Object.entries(scholarshipCoverageGroups).map(([group, values]) => {
+    const customFees = academicLists.coverageFees || [];
+    const feeSignature = JSON.stringify(customFees);
+    if (coverageBox && coverageBox.dataset.fees !== feeSignature) {
+        coverageBox.dataset.fees = feeSignature;
+        const selected = new Set([...coverageBox.querySelectorAll('input:checked')].map(input => input.value));
+        const saved = [...coverageBox.querySelectorAll('[data-saved-coverage]')];
+        coverageBox.innerHTML = Object.entries(scholarshipCoverageGroups).map(([group, defaults]) => {
+            const values = [...new Set([...defaults, ...customFees.filter(fee => fee.group === group).map(fee => fee.name)])];
             if (values.length === 1) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}"> <span>${escapeHtml(group)}</span></label>`;
             return `<details class="rounded-lg border dark:border-slate-700">
                 <summary class="cursor-pointer px-3 py-2 text-xs font-semibold">${escapeHtml(group)}</summary>
@@ -109,6 +115,9 @@ function renderScholarships(){
                 </div>
             </details>`;
         }).join("");
+        const inputs = [...coverageBox.querySelectorAll('input')];
+        inputs.forEach(input => { input.checked = selected.has(input.value); });
+        coverageBox.append(...saved.filter(label => !inputs.some(input => input.value === label.querySelector('input').value)));
         coverageBox.querySelectorAll("[data-select-coverage]").forEach(button => {
             button.addEventListener("click", () => {
                 for (const checkbox of button.closest("details").querySelectorAll('input[name="coverage[]"]')) {
@@ -450,13 +459,36 @@ async function toggleScholarshipDisabled(name, disabled) {
     }
 }
 
-async function deleteScholarship(name) {
-    if (!confirm(`Delete scholarship type "${name}"?`)) return;
+function deleteScholarship(name) {
+    const dialog = document.getElementById("deleteScholarshipDialog");
+    if (!dialog || dialog.open) return;
+    const form = dialog.querySelector("form");
+    form.dataset.scholarshipName = name;
+    dialog.querySelector("[data-delete-name]").textContent = name;
+    dialog.querySelector("[role=alert]").textContent = "";
+    dialog.showModal();
+}
+
+async function confirmDeleteScholarship(event) {
+    event.preventDefault();
+    const form = event.target;
+    const dialog = form.closest("dialog");
+    const name = form.dataset.scholarshipName;
+    const button = event.submitter;
+    if (button.value === "cancel") { dialog.close(); return; }
+    if (button.disabled) return;
+    const controls = [...form.querySelectorAll("button")];
+    controls.forEach(control => { control.disabled = true; });
+    dialog.oncancel = cancel => cancel.preventDefault();
     try {
         await requestRecords({action: "delete-scholarship", name});
+        dialog.close();
         showToast(`${name} deleted.`);
     } catch (error) {
-        showToast(error.message);
+        dialog.querySelector("[role=alert]").textContent = error.message;
+    } finally {
+        controls.forEach(control => { control.disabled = false; });
+        dialog.oncancel = null;
     }
 }
 

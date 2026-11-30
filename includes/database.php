@@ -309,7 +309,7 @@ function validateScholarshipStatus(array $names, string $status, array $catalog)
 function saveScholarshipType(PDO $db, array $type, bool $editing = false): ?array
 {
     $values = [];
-    foreach (['name' => 120, 'code' => 24, 'category' => 80, 'description' => 1000, 'coverage' => 255, 'benefit' => 100] as $field => $limit) {
+    foreach (['name' => 120, 'code' => 64, 'category' => 80, 'description' => 1000, 'coverage' => 255, 'benefit' => 100] as $field => $limit) {
         $value = is_string($type[$field] ?? null) ? trim($type[$field]) : '';
         if (!preg_match('/\A[^\x00-\x1F\x7F]{1,' . $limit . '}\z/u', $value) ||
             ($field === 'name' && strlen($value) > 255)) {

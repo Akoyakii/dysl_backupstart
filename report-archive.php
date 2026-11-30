@@ -25,6 +25,7 @@ try {
     $csrf = csrfToken();
     $selected = $snapshot = null;
     $isDraft = false;
+    $formattedExport = $method === 'GET' && ($_GET['format'] ?? '') === 'formatted';
     if ($method === 'POST') {
         if (!validCsrf($_POST['csrf'] ?? null)) {
             stopRequest(403, 'Reload the page and try again.');
@@ -38,7 +39,7 @@ try {
         $scholarship = '';
         $intent = $_POST['intent'] ?? 'save';
         $draftPage = filter_var($_POST['preview_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-        if (!in_array($intent, ['preview', 'save', 'export'], true)) stopRequest(400, 'Choose a valid report action.');
+        if (!in_array($intent, ['preview', 'save', 'export', 'formatted'], true)) stopRequest(400, 'Choose a valid report action.');
         if (!$isAdmin && $type === 'activity-history') {
             stopRequest(403, 'Audit logs require administrator access.');
         }
@@ -85,6 +86,7 @@ try {
             $snapshot['rows'] = array_map($project, $snapshot['rows']);
         }
         $snapshot['chart'] = in_array($_POST['chart'] ?? '', ['bars', 'trend'], true) ? $_POST['chart'] : 'none';
+        $formattedExport = $intent === 'formatted';
         if ($intent === 'export') {
             writeAuditEvent($db, $account, 'report.downloaded', ['Report' => REPORT_TITLES[$type]]);
             header('Content-Type: text/csv; charset=UTF-8');
@@ -185,9 +187,15 @@ try {
         $previewQuery = 'preview=' . rawurlencode($type);
         $downloadUrl = 'records?report=' . rawurlencode($type);
     }
+    if ($formattedExport && $snapshot === null) stopRequest(400, 'Choose a report to download.');
+    if ($formattedExport) {
+        writeAuditEvent($db, $account, 'report.downloaded', ['Report' => $title, 'Format' => 'Formatted HTML']);
+        header('Content-Type: text/html; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="scholarhub-' . ($selected['report_type'] ?? $type) . '.html"');
+    }
     if ($snapshot !== null) {
         $reportRowCount = count($snapshot['rows']);
-        $reportPageSize = 15;
+        $reportPageSize = $formattedExport ? max(1, $reportRowCount) : 15;
         $reportPageCount = max(1, (int) ceil($reportRowCount / $reportPageSize));
         $requestedPage = $isDraft ? $draftPage : filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $reportPage = min($requestedPage ?: 1, $reportPageCount);
@@ -236,12 +244,21 @@ require __DIR__ . '/config.php';
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta charset="utf-8">
+    <?php if ($formattedExport): ?>
+    <title><?= reportText($title) ?></title>
+    <style nonce="<?= cspNonce() ?>">
+    body{font:14px/1.5 system-ui,sans-serif;color:#172742;margin:32px} h1{font-size:30px;margin:.2em 0} h2,h3{margin:.7em 0 .3em} header{border-top:6px solid #1a3b9c;border-bottom:1px solid #c7d3e5;padding:18px 0;margin-bottom:24px} header p{margin:4px 0;color:#465979} table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums} th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid #dbe3ef;overflow-wrap:anywhere} th{background:#1a3b9c;color:white} tbody tr:nth-child(even){background:#eef4ff} svg{display:block;width:min(100%,760px);color:#1a3b9c} meter{width:100%;max-width:500px} details{margin:16px 0} @media print{body{margin:0}thead{display:table-header-group}tr{break-inside:avoid}th,tbody tr{print-color-adjust:exact}}
+    </style>
+    <?php else: ?>
     <script nonce="<?= cspNonce() ?>">
         try { document.documentElement.classList.toggle("dark", localStorage.getItem("scholarhub_dark") === "true"); } catch {}
     </script>
     <?php require __DIR__ . '/includes/head.php'; ?>
+    <?php endif; ?>
 </head>
 <body class="scholar-workspace bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
+<?php if (!$formattedExport): ?>
 <?php require __DIR__ . '/includes/sidebar.php'; ?>
 <div id="overlay" class="fixed inset-0 z-40 hidden bg-black/40 lg:hidden"></div>
 <main class="min-h-screen">
@@ -328,8 +345,18 @@ require __DIR__ . '/config.php';
             </div>
         </form>
     </section>
+    <?php endif; ?>
     <?php if ($snapshot !== null): ?>
         <section id="report-preview" class="scroll-mt-24 overflow-hidden rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900">
+            <?php if ($formattedExport): ?>
+            <header>
+                <strong>ScholarHub ? Dr. Yanga Colleges Inc.</strong>
+                <h1><?= reportText($title) ?></h1>
+                <p><?= reportText($snapshot['year'] ?: 'All school years') ?> ? <?= reportText($snapshot['semester'] ?: 'All semesters') ?> ? <?= reportText(($snapshot['college'] ?? '') ?: 'All colleges') ?></p>
+                <?php if (!empty($snapshot['scholarship'])): ?><p>Scholarship <?= reportText($snapshot['scholarship']) ?></p><?php endif; ?>
+                <p><?= $reportRowCount ?> report rows ? <?= reportText(date('M j, Y', $selected ? strtotime($selected['generated_at'] . ' UTC') : time())) ?></p>
+            </header>
+            <?php else: ?>
             <div class="flex flex-wrap items-center justify-between gap-3 border-b p-5 dark:border-slate-800">
                 <div>
                     <h2 class="text-xl font-bold"><?= reportText($title) ?></h2>
@@ -342,7 +369,12 @@ require __DIR__ . '/config.php';
                     <?php endif; ?>
                     <p class="text-sm text-slate-600"><?= reportText($snapshot['year'] ?: 'All school years') ?> · <?= reportText($snapshot['semester'] ?: 'All semesters') ?> · <?= reportText(($snapshot['college'] ?? '') ?: 'All colleges') ?> · <?= count($snapshot['rows']) ?> rows</p>
                 </div>
-                <?php if ($isDraft): ?>
+                <?php if (!$selected): ?>
+                    <button type="submit" form="report-builder" name="intent" value="formatted" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download formatted report</button>
+                <?php else: ?>
+                    <a href="?<?= reportText($previewQuery . '&format=formatted') ?>" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download formatted report</a>
+                <?php endif; ?>
+                <?php if (!$selected): ?>
                     <button type="submit" form="report-builder" name="intent" value="export" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Export CSV</button>
                 <?php else: ?>
                 <button type="button" data-export-url="<?= reportText($downloadUrl) ?>" data-export-title="<?= reportText($title) ?>"
@@ -351,8 +383,9 @@ require __DIR__ . '/config.php';
                     class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Export CSV</button>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
             <?php
-            $graphMetrics = [...array_values(SUMMARY_METRICS), 'Assignments', 'Availments', 'Approved', 'Pending', 'Not approved', 'Amount waived (PHP)'];
+            $graphMetrics = [...array_values(SUMMARY_METRICS), 'Assignments', 'Availments', 'Approved', 'Pending', 'Not approved', 'Amount waived (PHP)', 'Internal percentage discounts (PHP)', 'Assessed fees (PHP)'];
             $graphColumns = array_intersect($snapshot['columns'], $graphMetrics);
             ?>
             <?php if (($snapshot['chart'] ?? '') === 'trend' && $snapshot['rows']):
@@ -410,6 +443,7 @@ require __DIR__ . '/config.php';
                             foreach ($snapshot['rows'] as $row) {
                                 if (!is_numeric($row[$column] ?? null)) continue;
                                 $labels = array_diff_key($row, $graphColumns);
+                                if (in_array("Total", $labels, true) && count(array_filter($labels, static fn($v) => $v !== "")) === 1) continue;
                                 $label = implode(' · ', array_slice($labels, 0, 3)) ?: 'Overall total';
                                 $bars[] = ['label' => $label, 'value' => (float) $row[$column]];
                             }
@@ -459,8 +493,9 @@ require __DIR__ . '/config.php';
             <?php endif; ?>
         </section>
     <?php endif; ?>
-    <section id="saved-reports" class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 id="saved-reports" class="mb-3 scroll-mt-24 font-bold">Saved reports</h2>
+    <?php if (!$formattedExport): ?>
+    <section id="saved-reports" class="scroll-mt-24 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h2 class="mb-3 scroll-mt-24 font-bold">Saved reports</h2>
         <?php if (!$archives): ?><p class="text-sm text-slate-600">No reports on this page.</p><?php endif; ?>
         <ul class="divide-y dark:divide-slate-800">
             <?php foreach ($archives as $archive): ?>
@@ -521,5 +556,6 @@ updateReportControls();
 bindWorkspaceControls();
 </script>
 <?php include __DIR__ . '/includes/export-dialog.php'; ?>
+<?php endif; ?>
 </body>
 </html>

@@ -126,16 +126,20 @@ function renderScholarships(){
     );
     
     document.getElementById("scholarshipCount").textContent = results.length;
-    const page = scholarshipViewMode === "list" ? tablePage("scholarshipLibraryPagination", results, [q, filter], renderScholarships) : results;
+    const isList = scholarshipViewMode === "list";
+    const page = isList ? tablePage("scholarshipLibraryPagination", results, [q, filter], renderScholarships) : results;
     const pagination = document.getElementById("scholarshipLibraryPagination");
-    if (pagination && scholarshipViewMode === "tile") pagination.hidden = true;
+    if (pagination && !isList) pagination.hidden = true;
     
     
     const canEdit = Boolean(document.getElementById("addScholarshipPanel"));
     const container = document.getElementById("scholarshipCards");
 
-    if (scholarshipViewMode === "list") {
-        container.className = "divide-y overflow-hidden rounded-2xl border bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900";
+    container.className = isList
+        ? "block divide-y overflow-hidden rounded-2xl border bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+        : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3";
+
+    if (isList) {
         container.innerHTML = page.map(s => {
             const detail = scholarshipLibraryDetails(s);
             const isDisabled = Boolean(s[6]);
@@ -159,7 +163,6 @@ function renderScholarships(){
             </details>`;
         }).join("") || emptyScholarships();
     } else {
-        container.className = "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3";
         const groups = new Map();
         for (const item of window.scholarshipCatalog) {
             const code = scholarshipLibraryGroup(item);

@@ -55,6 +55,7 @@ function bindRecordControls() {
             openRecentScholar: (_event, button) => openRecentScholar(button.dataset.studentId),
             openScholarshipUsage: (_event, button) => openScholarshipUsage(button.dataset.scholarshipName),
             openScholarFilters,
+            openScholarshipRenewals,
             resetScholarFilters,
             openAuditDetails: (_event, button) => openAuditDetails(Number(button.dataset.auditIndex), button.dataset.auditLabel),
             exportScholarshipUsage,
@@ -309,6 +310,15 @@ async function submitScholar(e) {
 
 // Navigation
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => go(b.dataset.view)));
+
+function openScholarshipRenewals() {
+    const panel = document.getElementById("semesterRenewalPanel");
+    if (!panel) return;
+    go("scholars");
+    panel.open = true;
+    panel.querySelector("summary").focus({preventScroll: true});
+    panel.scrollIntoView({block: "start"});
+}
 
 function go(v){
     const target = document.getElementById(v);

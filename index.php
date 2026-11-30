@@ -82,7 +82,11 @@ require __DIR__ . '/config.php';
         bindRecordControls();
         const initialView = [...document.querySelectorAll("#sidebar [data-view]")]
             .find(button => "#" + button.dataset.view === location.hash);
-        go(initialView?.dataset.view || "dashboard");
+        if (location.hash === "#renewals" && document.getElementById("semesterRenewalPanel")) {
+            openScholarshipRenewals();
+        } else {
+            go(initialView?.dataset.view || "dashboard");
+        }
         renderScholarships();
         loadDatabaseRecords();
     </script>

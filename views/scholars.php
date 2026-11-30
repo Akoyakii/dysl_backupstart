@@ -32,7 +32,7 @@
 <div class="overflow-hidden rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="px-5 py-4">Student</th><th class="px-5 py-4">Course / Year</th><th class="px-5 py-4">Scholarship</th><th class="px-5 py-4">Status</th><th class="px-5 py-4">Updated</th><th class="px-5 py-4">Action</th></tr></thead><tbody id="scholarRows"></tbody></table></div><p id="scholarMatchCount" role="status" class="border-t px-5 py-3 text-sm tabular-nums text-slate-500 dark:border-slate-800" hidden></p><nav id="scholarPagination" aria-label="Student record pages" class="table-pagination" hidden></nav></div>
 
 <?php if ($canManageRecords): ?>
-<details id="semesterRenewalPanel" class="mt-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+<details id="semesterRenewalPanel" class="mt-6 scroll-mt-24 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-bold text-dyci-blue dark:text-blue-300">
         <span>Enrollment and scholarship renewals</span>
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>

@@ -16,6 +16,13 @@
                     <button type="button" data-view="<?= $view ?>" class="nav<?= $view === 'dashboard' ? ' active' : '' ?>"><?= $label ?></button>
                 <?php endif; ?>
             <?php endforeach; ?>
+            <?php if (canManageRecords($account['role'])): ?>
+                <?php if (isset($workspacePageTitle)): ?>
+                    <a href="index#renewals" class="nav">Scholarship Renewals</a>
+                <?php else: ?>
+                    <button type="button" data-click="openScholarshipRenewals" class="nav">Scholarship Renewals</button>
+                <?php endif; ?>
+            <?php endif; ?>
         </nav>
         <nav class="mt-5" aria-label="Administration">
             <?php if ($isAdmin): ?>

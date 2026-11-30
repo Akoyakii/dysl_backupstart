@@ -700,9 +700,20 @@ function savePaymentAssessment(PDO $db, array $request): array
     }
     $year = canonicalReportYear($year);
     $lines = [];
+    $currentCategory = '';
     foreach (preg_split('/\r\n|\r|\n/', trim($source, "\r\n")) as $index => $row) {
         if (trim($row) === '') continue;
         $columns = array_map('trim', explode("\t", $row));
+        $label = preg_replace('/\s+$/u', '', $columns[0]);
+        if (in_array(strtolower($label), ['fee', 'total', 'grand total'], true) && count($columns) !== 6) continue;
+        if ($label !== '' && count(array_filter(array_slice($columns, 1), static fn($value) => $value !== '')) === 0) {
+            $currentCategory = $label;
+            continue;
+        }
+        if ($currentCategory !== '' && count($columns) === 5) {
+            [$feeName, $original, $payments, $adjustments] = $columns;
+            $columns = [$currentCategory, $feeName, '', $original, $payments, $adjustments];
+        }
         if (count($columns) !== 6 || $columns[0] === '' || $columns[1] === '' || count($lines) >= 200) {
             throw new InvalidArgumentException('Use up to 200 rows, each with six spreadsheet columns and a category and fee name.');
         }
@@ -719,6 +730,7 @@ function savePaymentAssessment(PDO $db, array $request): array
         $lines[] = ['category' => $category, 'name' => $name, 'note' => $note,
             'fee' => $amounts[0], 'paid' => $amounts[1], 'adjustment' => $amounts[2]];
     }
+    if (!$lines) throw new InvalidArgumentException('Enter at least one fee row.');
     $history = $db->prepare("SELECT record_id, payload FROM records
         WHERE kind = 'discountHistory' AND BINARY student_id = ? ORDER BY record_id FOR UPDATE");
     $history->execute([$id]);

@@ -351,16 +351,16 @@ function paymentAssessment(lines, period) {
     const [fee, paid, adjustment] = totals(lines);
     const display = [...groups].map(([category, items]) => `<h5 class="mt-3 font-semibold">${escapeHtml(category)}</h5>
         <div class="overflow-x-auto"><table class="w-full text-xs tabular-nums">
-        <thead><tr><th>Fee</th><th>Note / installment</th><th>Original fee</th><th>Payments</th><th>Adjustment</th></tr></thead>
-        <tbody>${items.map(line => `<tr class="border-t"><td>${escapeHtml(line.name)}</td><td>${escapeHtml(line.note)}</td><td>${money(line.fee)}</td><td>${money(line.paid)}</td><td>${money(line.adjustment)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr class="border-t font-semibold"><th colspan="2">Subtotal</th>${totals(items).map(value => `<td>${money(value)}</td>`).join("")}</tr></tfoot></table></div>`).join("");
+        <thead><tr><th>Fee</th><th>Fee Amount</th><th>Cumulative Payments</th><th>Adjustments</th><th>Current Outstanding</th></tr></thead>
+        <tbody>${items.map(line => `<tr class="border-t"><td>${escapeHtml(line.name)}${line.note ? `<small class="block">${escapeHtml(line.note)}</small>` : ""}</td><td>${money(line.fee)}</td><td>${money(line.paid)}</td><td>${money(line.adjustment)}</td><td>${money(line.fee + line.adjustment - line.paid)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr class="border-t font-semibold"><th>Total</th>${totals(items).map(value => `<td>${money(value)}</td>`).join("")}<td>${money(items.reduce((sum, line) => sum + line.fee + line.adjustment - line.paid, 0))}</td></tr></tfoot></table></div>`).join("");
     const source = lines.map(line => [line.category, line.name, line.note, ...[line.fee, line.paid, line.adjustment].map(value => (value / 100).toFixed(2))].join("\t")).join("\n");
     return `<section class="mt-4 space-y-2 border-t pt-3">
         <h4 class="font-bold">Payment assessment</h4>
         ${display || '<p class="text-slate-500">No payment assessment recorded for this semester.</p>'}
         ${lines.length ? `<dl class="grid grid-cols-2 gap-2 border-t pt-2 tabular-nums"><dt>Grand total</dt><dd>${money(fee)}</dd><dt>Cumulative payments</dt><dd>${money(paid)}</dd><dt>Adjustments</dt><dd>${money(adjustment)}</dd><dt>Current outstanding</dt><dd>${money(fee + adjustment - paid)}</dd></dl>` : ""}
         ${period && document.getElementById("viewPaymentAssessment").dataset.canEdit === "1" ? `<details><summary class="cursor-pointer font-semibold">Edit payment assessment</summary>
-        <form class="mt-2 space-y-2"><label class="block text-xs">Paste spreadsheet rows without headers. Columns in order: category, fee name, note or installment, original fee, cumulative payments, adjustment.
+        <form class="mt-2 space-y-2"><label class="block text-xs">Paste the assessment worksheet, including its category headings, or edit the saved rows below.
         <textarea required rows="6" class="mt-2 w-full rounded-lg border p-2 dark:bg-slate-900">${escapeHtml(source)}</textarea></label>
         <button class="rounded-lg bg-dyci-blue px-3 py-2 font-bold text-white">Save payment assessment</button><p role="status"></p></form></details>` : ""}
     </section>`;

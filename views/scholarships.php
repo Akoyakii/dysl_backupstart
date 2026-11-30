@@ -35,7 +35,7 @@
 <div class="mb-5 rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 <div class="grid gap-3 md:grid-cols-[1fr_220px_auto]">
 <div class="relative"><span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">⌕</span><input id="scholarshipSearch" data-input="renderScholarships" class="w-full rounded-xl border bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none focus:border-dyci-blue dark:border-slate-700 dark:bg-slate-800" placeholder="Search scholarship name, code, coverage, percentage..."></div>
-<select id="scholarshipFilter" aria-label="Scholarship category" data-change="renderScholarships" class="rounded-xl border bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
+<select id="scholarshipLibraryFilter" aria-label="Scholarship category" data-change="renderScholarships" class="rounded-xl border bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
 <option value="">All categories</option>
 </select>
 <div class="flex rounded-xl border dark:border-slate-700" role="radiogroup" aria-label="View mode">

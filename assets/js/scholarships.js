@@ -34,6 +34,29 @@ function scholarshipDescription(name, provided = "") {
     return scholarshipDescriptions[code] || scholarshipDescriptions[name] || "Scholarship or discount program administered by Dr. Yanga Colleges Inc.";
 }
 
+function scholarshipLibraryGroup(item) {
+    if (item[1] === "DISSF" || /^DISSF\b/i.test(item[7] || "")) return "DISSF";
+    if (["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(item[1])) {
+        return item[1][0] + item[1].slice(1).toLowerCase();
+    }
+    return item[0].replace(/\s+\d.*$/, "").trim();
+}
+
+function scholarshipLibraryDetails(item) {
+    const [displayName, ...conditions] = String(item[2] || "").split(" — ");
+    const group = scholarshipLibraryGroup(item);
+    const foundation = "Dr. Ismael & Sofia Yanga Scholarship Foundation";
+    const isFoundation = group === "DISSF" && displayName.startsWith(foundation);
+    if (isFoundation) {
+        const detail = displayName.slice(foundation.length).replace(/^\s*–\s*/, "");
+        if (detail && detail !== item[0]) conditions.unshift(detail);
+    }
+    return {
+        name: isFoundation ? foundation : displayName || item[0],
+        description: conditions.join(". ") || scholarshipDescription(item[0]),
+    };
+}
+
 function setScholarshipView(mode) {
     scholarshipViewMode = mode;
     document.getElementById("scholarshipViewTile").setAttribute("aria-checked", String(mode === "tile"));
@@ -52,9 +75,7 @@ function setScholarshipView(mode) {
 
 function renderScholarships(){
     const q = (document.getElementById("scholarshipSearch")?.value || "").toLowerCase().trim();
-    const options = index => [...new Set(window.scholarshipCatalog.map(row => row[index]))]
-        .sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
-    const categories = options(1);
+    const categories = [...new Set(window.scholarshipCatalog.map(scholarshipLibraryGroup))].sort((a, b) => a.localeCompare(b));
     const categorySelect = document.getElementById("newScholarshipCategory");
     if (categorySelect && categorySelect.tagName === "SELECT") {
         const selectedCode = categorySelect.value;
@@ -86,10 +107,10 @@ function renderScholarships(){
     }
     const percentageSelect = document.getElementById("scholarshipPercentageValue");
     if (percentageSelect && !percentageSelect.childElementCount) percentageSelect.innerHTML = `<option value="">Select percentage</option>` + [10,20,25,30,40,50,60,75,100].map(value => `<option value="${value}">${value}%</option>`).join("");
-    const filter = updateSelectOptions("scholarshipFilter", "All categories", categories);
+    const filter = updateSelectOptions("scholarshipLibraryFilter", "All categories", categories);
     
     const results = window.scholarshipCatalog.filter(s => 
-        (!filter || s[1] === filter) && s.join(" ").toLowerCase().includes(q)
+        (!filter || scholarshipLibraryGroup(s) === filter) && [...s, scholarshipLibraryGroup(s)].join(" ").toLowerCase().includes(q)
     );
     
     document.getElementById("scholarshipCount").textContent = results.length;
@@ -110,46 +131,46 @@ function renderScholarships(){
     if (scholarshipViewMode === "list") {
         container.className = "divide-y overflow-hidden rounded-2xl border bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900";
         container.innerHTML = page.map(s => {
-            const codeDesc = scholarshipDescription(s[0], s[2]);
+            const detail = scholarshipLibraryDetails(s);
             const isDisabled = Boolean(s[6]);
             return `<details class="group ${isDisabled ? "opacity-60" : ""}">
                 <summary class="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:hover:bg-slate-800/60">
                 <span class="text-xs font-black uppercase tracking-widest text-slate-400">${escapeHtml(s[0].replace(/\s*\d.*$/, "").slice(0, 8))}</span>
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-baseline gap-2">
-                        <span class="truncate font-bold">${escapeHtml(s[0])}</span>
-                        <span class="text-xs text-slate-500">${escapeHtml(s[1])}</span>
+                        <span class="truncate font-bold">${escapeHtml(s[7] || s[0])}</span>
+                        <span class="text-xs text-slate-500">${escapeHtml(scholarshipLibraryGroup(s))}</span>
                         ${isDisabled ? `<span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">Disabled</span>` : ""}
                     </div>
                 </div>
                 <div class="flex items-center gap-3"><span class="text-xs text-slate-500">${escapeHtml(s[4])}</span><span aria-hidden="true" class="text-slate-400 transition-transform group-open:rotate-180">⌄</span></div>
                 </summary>
                 <div class="grid gap-4 border-t bg-slate-50/60 px-5 pb-5 pt-4 text-sm dark:border-slate-800 dark:bg-slate-800/30 md:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)]">
-                    <div><p class="font-medium leading-6 text-slate-600 dark:text-slate-300">${escapeHtml(codeDesc || s[2])}</p><p class="mt-2 text-xs text-slate-500">Program detail: ${escapeHtml(s[2])}</p></div>
+                    <div><p class="font-bold">${escapeHtml(detail.name)}</p><p class="mt-2 text-sm text-slate-500">${escapeHtml(detail.description)}</p></div>
                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-right dark:border-slate-700 dark:bg-slate-900"><span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Coverage</span><b class="mt-1 block text-sm text-slate-700 dark:text-slate-200">${escapeHtml(s[3])}</b><span class="mt-2 block text-xs text-slate-500">Benefit: <b>${escapeHtml(s[4])}</b></span></div>
                     ${canEdit ? `<div class="flex flex-wrap items-center gap-2 md:justify-end"><button type="button" data-click="editScholarshipType" data-scholarship-name="${escapeHtml(s[0])}" aria-label="Edit ${escapeHtml(s[0])}" class="rounded-lg border border-dyci-blue/30 px-3 py-1.5 text-xs font-bold text-dyci-blue hover:bg-dyci-blue/5 dark:text-blue-300">Edit</button><button type="button" data-click="deleteScholarship" data-scholarship-name="${escapeHtml(s[0])}" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950">Delete</button></div>` : ""}
                 </div>
             </details>`;
         }).join("") || emptyScholarships();
     } else {
-        const groupKey = name => name.replace(/\s*\d.*$/, "").replace(/\s*(?:—|–|â€”|â€“|-).*$/, "").trim() || name;
         const groups = new Map();
         for (const item of window.scholarshipCatalog) {
-            const code = groupKey(item[0]);
+            const code = scholarshipLibraryGroup(item);
             if (!groups.has(code)) groups.set(code, []);
             groups.get(code).push(item);
         }
-        const visibleGroups = new Set(page.map(item => groupKey(item[0])));
+        const visibleGroups = new Set(page.map(scholarshipLibraryGroup));
         const dialog = document.getElementById("scholarshipGroupDialog");
         const renderGroup = code => {
-            const items = groups.get(code) || [];
+            const items = [...(groups.get(code) || [])].sort((a, b) => a[0].localeCompare(b[0], undefined, {numeric: true}));
             document.getElementById("scholarshipGroupTitle").textContent = code;
             document.getElementById("scholarshipGroupItems").innerHTML = items.map(s => {
             const isDisabled = Boolean(s[6]);
+            const detail = scholarshipLibraryDetails(s);
             return `<article class="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-dyci-blue/40 dark:border-slate-700 dark:bg-slate-900 ${isDisabled ? "opacity-60" : ""}">
                 <div class="flex items-center justify-between gap-3"><span class="text-xs font-black uppercase tracking-widest text-slate-400">${escapeHtml(s[7] || scholarshipCode(s[0]) || s[1])}</span><span class="tabular-nums text-sm font-bold text-dyci-blue dark:text-blue-300">Benefit: ${escapeHtml(s[4])}</span></div>
-                <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(s[0])}</h3>
-                <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">${escapeHtml(s[2])}</p>
+                <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(detail.name)}</h3>
+                <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">${escapeHtml(detail.description)}</p>
                 <p class="mt-3 text-xs text-slate-500">Coverage: <b class="text-slate-700 dark:text-slate-200">${escapeHtml(s[3])}</b></p>
                 ${canEdit ? `<div class="mt-3 flex flex-wrap gap-3"><button type="button" data-click="editScholarshipType" data-scholarship-name="${escapeHtml(s[0])}" class="text-sm font-bold text-dyci-blue hover:underline dark:text-blue-400">Edit</button><button type="button" data-click="deleteScholarship" data-scholarship-name="${escapeHtml(s[0])}" class="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300">Delete</button></div>` : ""}
             </article>`;
@@ -257,7 +278,7 @@ async function submitScholarshipType(event) {
         resetScholarshipType();
         if (!editName) {
             document.getElementById("addScholarshipPanel").open = false;
-            document.getElementById("scholarshipFilter").value = "";
+            document.getElementById("scholarshipLibraryFilter").value = "";
             document.getElementById("scholarshipSearch").value = "";
             renderScholarships();
         } else {

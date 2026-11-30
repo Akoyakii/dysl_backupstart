@@ -152,7 +152,7 @@ function scholarshipCatalog(?PDO $db = null): array
     unset($entry);
     if ($db) {
         $dbCatalog = [];
-        foreach ($db->query('SELECT name, code, category, description, coverage, benefit, disabled FROM scholarship_types ORDER BY name') as $row) {
+        foreach ($db->query('SELECT * FROM scholarship_types ORDER BY name') as $row) {
             $original = $byName[$row['name']] ?? null;
             $description = trim((string) ($row['description'] ?? '')) !== ''
                 ? $row['description']
@@ -167,6 +167,8 @@ function scholarshipCatalog(?PDO $db = null): array
                 (bool) $row['disabled'],
             ];
             $dbCatalog[$row['name']][7] = $row['code'] ?: preg_replace('/\s+.*$/', '', $row['name']);
+            $dbCatalog[$row['name']][8] = $row['group_code'] ?? '';
+            $dbCatalog[$row['name']][9] = $row['display_name'] ?? '';
         }
         if ($dbCatalog) return array_values($dbCatalog);
     }

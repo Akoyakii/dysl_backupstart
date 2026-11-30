@@ -35,6 +35,7 @@ function scholarshipDescription(name, provided = "") {
 }
 
 function scholarshipLibraryGroup(item) {
+    if (item[8]) return item[8];
     if (item[1] === "DISSF" || /^DISSF\b/i.test(item[7] || "")) return "DISSF";
     if (["DISTRICT", "PROVINCIAL", "INTERNATIONAL"].includes(item[1])) {
         return item[1][0] + item[1].slice(1).toLowerCase();
@@ -43,6 +44,7 @@ function scholarshipLibraryGroup(item) {
 }
 
 function scholarshipLibraryDetails(item) {
+    if (item[9]) return {name: item[9], description: item[2] || scholarshipDescription(item[0])};
     const [displayName, ...conditions] = String(item[2] || "").split(" — ");
     const group = scholarshipLibraryGroup(item);
     const foundation = "Dr. Ismael & Sofia Yanga Scholarship Foundation";

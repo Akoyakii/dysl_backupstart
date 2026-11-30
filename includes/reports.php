@@ -70,7 +70,8 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                 $grants = array_intersect(['TES', 'TDP'], $row['scholarships']);
                 foreach (array_unique($row['scholarships']) as $name) {
                     if ($scholarshipFilter !== '' && $name !== $scholarshipFilter) continue;
-                    $awardStatus = $row['awardDetails'][$name]['status'] ?? $status;
+                    $awardStatus = in_array($name, ['TES', 'TDP'], true)
+                        ? ($row['awardDetails'][$name]['status'] ?? $status) : 'Approved';
                     $dimensions = match ($groupBy) {
                         'semester' => [$year, $row['semester']],
                         'college' => [$college],

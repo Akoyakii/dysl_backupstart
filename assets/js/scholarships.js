@@ -418,20 +418,17 @@ function updateSelectedScholarships(){
     const waivedInput = form?.elements.namedItem("waivedAmount");
     if (waivedInput && !selected.length) waivedInput.closest("label")?.classList.add("hidden");
     if (form && selected.length) {
-        const byName = new Map((window.scholarshipCatalog || []).map(item => [item[0], item]));
-        const hasExternal = selected.some(name => byName.get(name)?.[1] === "External and Government Grants");
         const hasTesOrTdp = selected.some(name => name === "TES" || name === "TDP");
         const statusSelect = form.elements.namedItem("status");
         if (waivedInput) waivedInput.closest("label")?.classList.toggle("hidden", !hasTesOrTdp);
         const extRequiresApproval = window._systemSettings?.externalRequiresApproval !== "0";
-        const inHouseDefault = window._systemSettings?.inHouseDefaultStatus || "Approved";
         if (statusSelect) {
             const pending = statusSelect.querySelector('option[value="Pending"]') || [...statusSelect.options].find(option => option.textContent.trim() === "Pending");
-            if (pending) pending.disabled = !hasExternal;
-            if (!hasExternal || !statusSelect.value || statusSelect.value === "Pending" && !hasExternal) {
+            if (pending) pending.disabled = !hasTesOrTdp;
+            if (!hasTesOrTdp || !statusSelect.value) {
                 statusSelect.value = "Approved";
             } else if (!form.dataset.editId) {
-                statusSelect.value = hasExternal && extRequiresApproval ? "Pending" : inHouseDefault;
+                statusSelect.value = extRequiresApproval ? "Pending" : "Approved";
             }
         }
     }

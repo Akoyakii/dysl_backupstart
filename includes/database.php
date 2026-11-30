@@ -284,27 +284,18 @@ function validateScholarshipRules(array $names, array $catalog, array $existingH
     }
 }
 
-function scholarshipRequiresApproval(array $names, array $catalog): bool
-{
-    $byName = array_column($catalog, null, 0);
-    foreach ($names as $name) {
-        if (($byName[$name][1] ?? null) === 'External and Government Grants') return true;
-    }
-    return false;
-}
-
 function hasTesOrTdp(array $names): bool
 {
     return (bool) array_intersect(['TES', 'TDP'], $names);
 }
 
-function validateScholarshipStatus(array $names, string $status, array $catalog): void
+function validateScholarshipStatus(array $names, string $status): void
 {
     if (!in_array($status, ['Approved', 'Pending'], true)) {
         throw new InvalidArgumentException('Choose a valid scholarship status.');
     }
-    if (!scholarshipRequiresApproval($names, $catalog) && $status !== 'Approved') {
-        throw new InvalidArgumentException('Only external scholarships can be Pending. In-house scholarships are Approved by default.');
+    if (!hasTesOrTdp($names) && $status !== 'Approved') {
+        throw new InvalidArgumentException('Only TES and TDP can be Pending. Other scholarships are Approved.');
     }
 }
 
@@ -362,7 +353,7 @@ function decidePendingScholar(PDO $db, array $request): array
     if ($scholar['status'] !== 'Pending') {
         throw new DomainException('This record has already been decided. Refresh records to see its current status.');
     }
-    if (!scholarshipRequiresApproval((array) ($scholar['scholarship'] ?? []), scholarshipCatalog($db))) {
+    if (!hasTesOrTdp((array) ($scholar['scholarship'] ?? []))) {
         throw new DomainException('In-house scholarships do not require approval.');
     }
     $scholar['status'] = $status;
@@ -615,7 +606,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
         $existingHistory = array_map(static fn($p) => json_decode($p, true, 512, JSON_THROW_ON_ERROR), $historyStmt->fetchAll(PDO::FETCH_COLUMN));
         $maxResidency = $db ? (int) (readSystemSettings($db)['maxResidencyYears'] ?? 5) : 5;
         validateScholarshipRules($names, $catalog, $existingHistory, $scholar['period'] ?? '', $maxResidency);
-        validateScholarshipStatus($names, $validated['status'], $catalog);
+        validateScholarshipStatus($names, $validated['status']);
         if (array_key_exists('waivedAmount', $updated) && $updated['waivedAmount'] !== null && $updated['waivedAmount'] !== '' && !hasTesOrTdp($names)) {
             throw new InvalidArgumentException('Amount waived is available only for TES or TDP records.');
         }
@@ -722,7 +713,7 @@ function newScholarRecords(array $scholar, ?PDO $db = null): array
     }
     $maxResidency = $db ? (int) (readSystemSettings($db)['maxResidencyYears'] ?? 5) : 5;
     validateScholarshipRules($names, $catalog, [], $period, $maxResidency);
-    validateScholarshipStatus($names, $scholar['status'], $catalog);
+    validateScholarshipStatus($names, $scholar['status']);
     if (isset($scholar['waivedAmount']) && !hasTesOrTdp($names)) {
         throw new InvalidArgumentException('Amount waived is available only for TES or TDP records.');
     }
@@ -872,7 +863,7 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
                 $oldStatus = $row['awardDetails'][$name]['status'] ?? $row['status'] ??
                     ($currentIsSource && in_array($name, $student['scholarship'] ?? [], true) ? $student['status'] : '');
                 if ($oldStatus !== 'Approved' || !isset($byName[$name]) || !empty($byName[$name][6]) ||
-                    $settings['externalRequiresApproval'] !== '1' || !scholarshipRequiresApproval([$name], $catalog)) {
+                    $settings['externalRequiresApproval'] !== '1' || !hasTesOrTdp([$name])) {
                     $needsReview = true;
                     continue;
                 }
@@ -892,7 +883,7 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         }
         $details = [];
         foreach ($names as $name) {
-            $status = $settings['externalRequiresApproval'] === '1' && scholarshipRequiresApproval([$name], $catalog)
+            $status = $settings['externalRequiresApproval'] === '1' && hasTesOrTdp([$name])
                 ? 'Pending' : 'Approved';
             $insert->execute([$id, $student['name'], $student['course'], $name, $year, $term, $status, $previousYear, $previousTerm]);
             $details[$name] = ['status' => $status, 'coverage' => $byName[$name][3], 'benefit' => $byName[$name][4]];
@@ -923,7 +914,7 @@ function decideRenewal(PDO $db, array $request): array
     if ($row['status'] !== 'Pending') {
         throw new DomainException('This renewal has already been decided. Refresh records to see its current status.');
     }
-    if (!scholarshipRequiresApproval([(string) $row['scholarship']], scholarshipCatalog($db))) {
+    if (!hasTesOrTdp([(string) $row['scholarship']])) {
         throw new DomainException('In-house scholarship renewals do not require approval.');
     }
     $update = $db->prepare('UPDATE scholarship_assignments SET status = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?');

@@ -297,9 +297,12 @@ function showViewHistoryPeriod(student, history, period, current, order) {
     const amount = record?.waivedAmount != null ? new Intl.NumberFormat("en-PH", {
         style: "currency", currency: "PHP"
     }).format(record.waivedAmount) : "—";
-    const awardDetails = record?.awardDetails || {};
-    const statuses = [...new Set(Object.values(awardDetails).map(award => award.status))];
-    const status = statuses.length ? statuses.join(" / ") : record?.status || (isCurrent ? student.status : "Status not recorded");
+    const statusFor = name => {
+        if (!["TES", "TDP"].includes(name)) return "Approved";
+        const source = rows.find(row => row.scholarships?.includes(name));
+        return source?.awardDetails?.[name]?.status || source?.status ||
+            (isCurrent && scholarshipNames(student).includes(name) ? student.status : "Status not recorded");
+    };
     const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry[3]]));
     const awards = names.map(name => {
         const first = history.filter(row => row.year && row.semester && row.scholarships?.includes(name))
@@ -307,24 +310,25 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         const term = first ? `${first.year} · ${first.semester}` : "Term unavailable";
         const type = ["TES", "TDP"].includes(name) ? "External"
             : /^(District|Provincial|International)/i.test(name) ? "Athletic" : "Internal";
-        const award = Object.hasOwn(awardDetails, name) ? awardDetails[name] : null;
+        const award = rows.find(row => Object.hasOwn(row.awardDetails || {}, name))?.awardDetails[name];
+        const status = statusFor(name);
         const fees = String(award?.coverage || catalog.get(name) || "").split(/\s*[,·+]\s*/).filter(Boolean);
         return `<li>
-            <span class="text-slate-500">${type}:</span> <b>${escapeHtml(name)}</b>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span><span class="text-slate-500">${type}:</span> <b>${escapeHtml(name)}</b></span>
+                ${scholarStatus(status)}
+            </div>
             <div class="mt-1 text-xs text-slate-500">First recorded: ${escapeHtml(term)}</div>
             <div class="mt-1 text-xs">Coverage: ${escapeHtml(fees.join(" · ") || "Not recorded")}</div>
-            ${award?.benefit ? `<div class="mt-1 text-xs">Benefit: ${escapeHtml(award.benefit)} · ${escapeHtml(award.status)}</div>` : ""}
+            ${award?.benefit ? `<div class="mt-1 text-xs">Benefit: ${escapeHtml(award.benefit)}</div>` : ""}
         </li>`;
     }).join("");
     details.innerHTML = `<div class="rounded-2xl border bg-white p-4 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div class="flex items-center justify-between gap-3">
-            <h3 class="font-bold">Scholarship summary</h3>
-            <span class="text-xs font-semibold">${escapeHtml(status)}</span>
-        </div>
+        <h3 class="font-bold">Scholarship summary</h3>
         ${awards ? `<ul class="mt-3 space-y-3">${awards}</ul>` : '<p class="mt-3 text-slate-500">No scholarships recorded for this term.</p>'}
         <dl class="mt-3 space-y-2 border-t pt-3 text-xs dark:border-slate-700">
             <div class="flex justify-between gap-3"><dt>Amount waived</dt><dd class="font-bold tabular-nums">${escapeHtml(amount)}</dd></div>
-            ${status === "Approved" && names.some(name => ["TES", "TDP"].includes(name))
+            ${names.some(name => ["TES", "TDP"].includes(name) && statusFor(name) === "Approved")
                 ? '<div class="flex justify-between gap-3"><dt>Authorization</dt><dd class="font-semibold text-emerald-700 dark:text-emerald-300">Disbursement authorized</dd></div>' : ""}
         </dl>
     </div>`;

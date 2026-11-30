@@ -821,6 +821,23 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
     }
     $catalog = scholarshipCatalog($db);
     $byName = array_column($catalog, null, 0);
+    $decision = $request['awardDecision'] ?? '';
+    $replacement = $request['replacementAwards'] ?? [];
+    if (!in_array($decision, ['', 'keep', 'change'], true) ||
+        ($decision !== '' && ($imported || count(array_unique($ids)) !== 1))) {
+        throw new InvalidArgumentException('Choose one student manually to keep or change awards.');
+    }
+    if ($decision === 'change') {
+        if (!is_array($replacement) || !$replacement || count($replacement) > 3) {
+            throw new InvalidArgumentException('Choose between one and three awards.');
+        }
+        foreach ($replacement as $name) {
+            if (!is_string($name) || !isset($byName[$name]) || !empty($byName[$name][6])) {
+                throw new InvalidArgumentException('Choose active scholarships.');
+            }
+        }
+        $replacement = array_values(array_unique($replacement));
+    }
     $previousYear = $term === '1st Semester'
         ? ((int) substr($year, 0, 4) - 1) . "–" . (int) substr($year, 0, 4) : $year;
     $previousTerm = $term === '1st Semester' ? '2nd Semester' : '1st Semester';
@@ -863,12 +880,16 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
                 $oldStatus = $row['awardDetails'][$name]['status'] ?? $row['status'] ??
                     ($currentIsSource && in_array($name, $student['scholarship'] ?? [], true) ? $student['status'] : '');
                 if ($oldStatus !== 'Approved' || !isset($byName[$name]) || !empty($byName[$name][6]) ||
-                    $settings['externalRequiresApproval'] !== '1' || !hasTesOrTdp([$name])) {
+                    ($decision === '' && ($settings['externalRequiresApproval'] !== '1' || !hasTesOrTdp([$name])))) {
                     $needsReview = true;
                     continue;
                 }
                 $names[$name] = true;
             }
+        }
+        if ($decision === 'change') {
+            $names = array_fill_keys($replacement, true);
+            $needsReview = false;
         }
         if ($needsReview || !$names) {
             $result['review'][] = "$id: Verify the previous approval and reassess scholarship eligibility for this term.";

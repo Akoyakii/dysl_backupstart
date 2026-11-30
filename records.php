@@ -163,6 +163,11 @@ try {
                 'Target term' => $renewalSummary['targetYear'] . ' · ' . $renewalSummary['targetSemester'],
                 'Created' => $renewalSummary['created'],
                 'Regular enrollments confirmed' => $renewalSummary['regular'],
+                'Award decision' => match ($request['awardDecision'] ?? '') {
+                    'keep' => 'Keep previous awards',
+                    'change' => 'Use selected awards',
+                    default => 'Standard renewal checks',
+                },
                 'Already present' => $renewalSummary['alreadyPresent'],
                 'Needs review' => count($renewalSummary['review']),
             ]);

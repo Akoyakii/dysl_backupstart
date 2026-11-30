@@ -69,6 +69,20 @@
                         <textarea name="students" data-input="renderRenewalStudentMatches" rows="4" placeholder="Add students above or enter one ID per line" class="mt-1 block w-full rounded-xl border px-3 py-2"></textarea>
                     </label>
                 </fieldset>
+                <details class="rounded-xl border p-3 dark:border-slate-700">
+                    <summary class="cursor-pointer text-sm font-semibold">Choose awards for one student</summary>
+                    <label class="mt-3 block text-sm">Decision
+                        <select name="awardDecision" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:bg-slate-900">
+                            <option value="">Use standard renewal checks</option>
+                            <option value="keep">Keep previous awards</option>
+                            <option value="change">Use selected awards</option>
+                        </select>
+                    </label>
+                    <label class="mt-3 block text-sm">Replacement awards
+                        <select id="renewalAwards" name="renewalAwards" multiple size="5" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:bg-slate-900"></select>
+                    </label>
+                    <p class="mt-2 text-xs text-slate-500">For a manual renewal, select one student and confirm the awards they qualify for this term.</p>
+                </details>
                 <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required class="mt-1">I verified the export or confirmed that the manually selected students are enrolled as Regular for this term.</label>
                 <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Import and reassess</button>
             </form>

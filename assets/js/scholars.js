@@ -361,6 +361,16 @@ function closeViewModal() {
 }
 
 function renderRenewalStudentMatches() {
+    const awards = document.getElementById("renewalAwards");
+    if (awards) {
+        const names = (window.scholarshipCatalog || []).filter(item => !item[6]).map(item => item[0]);
+        const signature = JSON.stringify(names);
+        if (awards.dataset.options !== signature) {
+            const selected = new Set(Array.from(awards.selectedOptions, option => option.value));
+            awards.replaceChildren(...names.map(name => new Option(name, name, false, selected.has(name))));
+            awards.dataset.options = signature;
+        }
+    }
     const search = document.getElementById("renewalStudentSearch");
     const output = document.getElementById("renewalStudentMatches");
     if (!search || !output) return;
@@ -409,6 +419,12 @@ async function submitEnrollmentRenewals(event) {
     const data = new FormData(form);
     const studentIds = String(data.get("students") || "").trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const file = data.get("roster");
+    const awardDecision = data.get("awardDecision");
+    const replacementAwards = data.getAll("renewalAwards");
+    if (awardDecision && (file?.name || new Set(studentIds).size !== 1 || (awardDecision === "change" && !replacementAwards.length))) {
+        showToast("Choose one student manually and select replacement awards when changing the award.");
+        return;
+    }
     if (file?.name && (studentIds.length || file.size > 256000 || !/\.(csv|json)$/i.test(file.name))) {
         showToast("Choose one CSV or JSON roster under 250 KB and leave the manual ID field empty.");
         return;
@@ -419,7 +435,7 @@ async function submitEnrollmentRenewals(event) {
     try {
         const records = await requestRecords({
             action: "renew-enrolled", year: data.get("year"), semester: data.get("semester"),
-            studentIds, verified: data.has("verified"),
+            studentIds, verified: data.has("verified"), awardDecision, replacementAwards,
             ...(file?.name ? {roster: await file.text(), rosterFormat: file.name.split(".").pop().toLowerCase()} : {})
         });
         const result = records.renewalSummary;

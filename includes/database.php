@@ -479,8 +479,12 @@ function saveAcademicListItem(PDO $db, string $kind, array $input): array
     if ($code === '' || !preg_match('/\A[A-Z0-9][A-Z0-9-]{1,31}\z/', $code) || $value === '' || strlen($value) > 160) {
         throw new InvalidArgumentException('Enter a valid program code and name.');
     }
-    $stmt = $db->prepare('INSERT INTO academic_programs (code, name, created_at) VALUES (?, ?, UTC_TIMESTAMP())');
-    $stmt->execute([$code, $value]);
+    $departmentId = filter_var($input['department_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $department = $db->prepare('SELECT name FROM college_departments WHERE id = ? AND disabled = 0');
+    $department->execute([$departmentId ?: 0]);
+    if ($department->fetchColumn() === false) throw new InvalidArgumentException('Choose an active college department.');
+    $stmt = $db->prepare('INSERT INTO academic_programs (code, name, department_id, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())');
+    $stmt->execute([$code, $value, $departmentId]);
     return ['type' => 'program', 'value' => $code . ' — ' . $value];
 }
 
@@ -751,79 +755,97 @@ function readRenewals(PDO $db): array
     }
 }
 
-function carryOverRenewals(PDO $db, array $request): array
+function renewVerifiedEnrollment(PDO $db, array $request): array
 {
-    $targetYear = preg_replace('/^(\d{4})\s*[-–—]\s*(\d{4})$/u', '$1–$2', trim((string) ($request['targetYear'] ?? '')));
-    $targetSemester = trim((string) ($request['targetSemester'] ?? ''));
-    $items = $request['items'] ?? null;
-    if (!preg_match('/^(\d{4})\x{2013}(\d{4})$/uD', $targetYear, $years) || (int) $years[2] !== (int) $years[1] + 1) {
-        throw new InvalidArgumentException('Enter a target school year such as 2026-2027.');
+    if (($request['verified'] ?? null) !== true) throw new InvalidArgumentException('Confirm the official enrollment roster before renewing.');
+    $settings = readSystemSettings($db);
+    $year = canonicalReportYear(currentSchoolYear($db));
+    $term = $settings['activeSemester'];
+    if (!in_array($term, SCHOLAR_SEMESTERS, true) || canonicalReportYear((string) ($request['year'] ?? '')) !== $year ||
+        ($request['semester'] ?? '') !== $term) {
+        throw new DomainException('The enrollment roster must match the active school year and semester.');
     }
-    $validTerms = array_values(array_unique([...SCHOLAR_SEMESTERS, ...array_column(availableSemesters($db), 'semester')]));
-    if (!in_array($targetSemester, $validTerms, true)) {
-        throw new InvalidArgumentException('Choose a valid target semester.');
+    $ids = $request['studentIds'] ?? null;
+    $rules = $request['rules'] ?? null;
+    if (!is_array($ids) || !$ids || count($ids) > 500 || !is_array($rules) || !$rules || count($rules) > 200) {
+        throw new InvalidArgumentException('Provide 1–500 verified student IDs and at least one renewal rule.');
     }
-    if (!is_array($items) || !$items || count($items) > 500) {
-        throw new InvalidArgumentException('Select between 1 and 500 assignments to carry over.');
+    foreach ($ids as $id) {
+        if (!is_string($id) || !preg_match('/\\A[0-9]{4}-[0-9]{5}\\z/', $id)) {
+            throw new InvalidArgumentException('Use student IDs in the format 2026-00125.');
+        }
     }
-
     $catalog = scholarshipCatalog($db);
-    $knownCatalog = array_flip(array_column($catalog, 0));
-    $findScholar = $db->prepare("SELECT payload FROM records WHERE kind = 'scholars' AND student_id = ?");
-    $insert = $db->prepare('INSERT IGNORE INTO scholarship_assignments
+    $byName = array_column($catalog, null, 0);
+    foreach ($rules as $from => $to) {
+        if (!isset($byName[$from]) || !is_string($to) || !isset($byName[$to]) || !empty($byName[$to][6])) {
+            throw new InvalidArgumentException('Each rule must map an existing scholarship to an active scholarship.');
+        }
+    }
+    $previousYear = $term === '1st Semester'
+        ? ((int) substr($year, 0, 4) - 1) . "–" . (int) substr($year, 0, 4) : $year;
+    $previousTerm = $term === '1st Semester' ? '2nd Semester' : '1st Semester';
+    $records = readRecords($db, false);
+    $students = array_column($records['scholars'], null, 'id');
+    $historyById = [];
+    foreach ($records['discountHistory'] as $row) $historyById[$row['id']][] = $row;
+    $existing = $db->prepare('SELECT 1 FROM scholarship_assignments WHERE student_id = ? AND school_year = ? AND semester = ? LIMIT 1');
+    $insert = $db->prepare('INSERT INTO scholarship_assignments
         (student_id, student_name, course, scholarship, school_year, semester, status, source_year, source_semester, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())');
-
-    $created = 0;
-    $skipped = 0;
-    foreach ($items as $item) {
-        if (!is_array($item)) {
-            throw new InvalidArgumentException('Invalid renewal item.');
+    $insertHistory = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');
+    $result = ['created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
+    foreach (array_unique($ids) as $id) {
+        $student = $students[$id] ?? null;
+        if (!$student) { $result['review'][] = "$id: Student record not found."; continue; }
+        $history = $historyById[$id] ?? [];
+        $existing->execute([$id, $year, $term]);
+        $hasAssignment = (bool) $existing->fetchColumn();
+        $existing->closeCursor();
+        $atTarget = static fn(array $row): bool =>
+            canonicalReportYear($row['year'] ?? '') === $year && ($row['semester'] ?? '') === $term;
+        if ($hasAssignment || array_filter($history, $atTarget) || $atTarget(['year' => $student['period'] ?? '', 'semester' => $student['semester'] ?? ''])) {
+            $result['alreadyPresent']++;
+            continue;
         }
-        $studentId = trim((string) ($item['studentId'] ?? ''));
-        $scholarship = trim((string) ($item['scholarship'] ?? ''));
-        $sourceYear = preg_replace('/^(\d{4})\s*[-–—]\s*(\d{4})$/u', '$1–$2', trim((string) ($item['sourceYear'] ?? '')));
-        $sourceSemester = trim((string) ($item['sourceSemester'] ?? ''));
-        if ($studentId === '' || strlen($studentId) > 64 || $scholarship === '' || strlen($scholarship) > 120) {
-            throw new InvalidArgumentException('Each renewal item requires a valid student ID and scholarship.');
+        $names = [];
+        $needsReview = false;
+        foreach ($history as $row) {
+            if (canonicalReportYear($row['year'] ?? '') !== $previousYear || ($row['semester'] ?? '') !== $previousTerm) continue;
+            $currentIsSource = canonicalReportYear($student['period'] ?? '') === $previousYear && ($student['semester'] ?? '') === $previousTerm;
+            foreach ($row['scholarships'] ?? [] as $name) {
+                $oldStatus = $row['awardDetails'][$name]['status'] ?? $row['status'] ??
+                    ($currentIsSource && in_array($name, $student['scholarship'] ?? [], true) ? $student['status'] : '');
+                if ($oldStatus !== 'Approved' || !isset($rules[$name])) { $needsReview = true; continue; }
+                $names[$rules[$name]] = true;
+            }
         }
-        $findScholar->execute([$studentId]);
-        $payload = $findScholar->fetchColumn();
-        if ($payload === false) {
-            throw new DomainException("Student $studentId could not be found.");
+        if ($needsReview || !$names) {
+            $result['review'][] = "$id: Previous approval or a renewal rule could not be verified.";
+            continue;
         }
-        $scholar = json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
-        $allowedForStudent = array_merge((array) ($scholar['scholarship'] ?? []), array_keys($knownCatalog));
-        if (!in_array($scholarship, $allowedForStudent, true)) {
-            throw new InvalidArgumentException("Scholarship $scholarship is not valid.");
+        $names = array_keys($names);
+        try {
+            validateScholarshipRules($names, $catalog, $history, $year, (int) $settings['maxResidencyYears']);
+        } catch (InvalidArgumentException $error) {
+            $result['review'][] = "$id: " . $error->getMessage();
+            continue;
         }
-        $renewalStatus = scholarshipRequiresApproval([$scholarship], $catalog) ? 'Pending' : 'Approved';
-        $insert->execute([
-            $scholar['id'],
-            $scholar['name'],
-            $scholar['course'],
-            $scholarship,
-            $targetYear,
-            $targetSemester,
-            $renewalStatus,
-            $sourceYear !== '' ? $sourceYear : null,
-            $sourceSemester !== '' ? $sourceSemester : null,
+        $details = [];
+        foreach ($names as $name) {
+            $status = $settings['externalRequiresApproval'] === '1' && scholarshipRequiresApproval([$name], $catalog)
+                ? 'Pending' : 'Approved';
+            $insert->execute([$id, $student['name'], $student['course'], $name, $year, $term, $status, $previousYear, $previousTerm]);
+            $details[$name] = ['status' => $status, 'coverage' => $byName[$name][3], 'benefit' => $byName[$name][4]];
+            $result['created']++;
+        }
+        insertRecord($insertHistory, 'discountHistory', [
+            'id' => $id, 'name' => $student['name'], 'course' => $student['course'], 'year' => $year, 'semester' => $term,
+            'scholarships' => $names, 'awardDetails' => $details,
+            'enrollmentVerifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC', 'enrollmentSource' => 'Official roster',
         ]);
-        if ($insert->rowCount() === 1) {
-            $created++;
-        } else {
-            $skipped++;
-        }
     }
-    if ($created === 0) {
-        throw new DomainException("All selected assignments already exist in $targetYear · $targetSemester.");
-    }
-    return [
-        'created' => $created,
-        'skipped' => $skipped,
-        'targetYear' => $targetYear,
-        'targetSemester' => $targetSemester,
-    ];
+    return $result;
 }
 
 function decideRenewal(PDO $db, array $request): array
@@ -868,9 +890,10 @@ function decideRenewal(PDO $db, array $request): array
             if (!in_array($row['scholarship'], $scholarships, true)) {
                 $scholarships[] = $row['scholarship'];
                 $matchedPayload['scholarships'] = $scholarships;
-                $saveHist = $db->prepare('UPDATE records SET payload = ? WHERE record_id = ?');
-                $saveHist->execute([json_encode($matchedPayload, JSON_THROW_ON_ERROR), $matchedRecordId]);
             }
+            $matchedPayload['awardDetails'][$row['scholarship']]['status'] = $status;
+            $saveHist = $db->prepare('UPDATE records SET payload = ? WHERE record_id = ?');
+            $saveHist->execute([json_encode($matchedPayload, JSON_THROW_ON_ERROR), $matchedRecordId]);
         } else {
             $insertHist = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');
             insertRecord($insertHist, 'discountHistory', [
@@ -879,6 +902,7 @@ function decideRenewal(PDO $db, array $request): array
                 'year' => $row['school_year'],
                 'semester' => $row['semester'],
                 'scholarships' => [$row['scholarship']],
+                'status' => 'Approved',
             ]);
         }
     }

@@ -34,45 +34,39 @@
 <?php if ($canManageRecords): ?>
 <details id="semesterRenewalPanel" class="mt-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-bold text-dyci-blue dark:text-blue-300">
-        <span>Semester renewal &amp; carry-over queue</span>
+        <span>Enrollment and scholarship renewals</span>
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>
-    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Carry selected assignments into the next semester as Pending, creating a separate record for each student, scholarship, and term while preserving past approvals.</p>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Renewals require verified enrollment for the active term and an approved award in the previous term.</p>
 
     <div class="mt-5 grid gap-6 xl:grid-cols-2">
+        <?php if ($isAdmin): ?>
         <section class="rounded-2xl border bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <h2 class="font-bold">1. Carry over assignments</h2>
-            <div class="mt-3 grid gap-3 sm:grid-cols-3">
-                <label class="text-xs font-semibold">Source school year
-                    <select id="renewalSourceYear" data-change="renderRenewalSources" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"><option value="">All school years</option></select>
+            <h2 class="font-bold">Renew from a verified enrollment roster</h2>
+            <form data-submit="submitEnrollmentRenewals" class="mt-4 grid gap-3">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm font-semibold">Roster school year
+                        <input name="year" required placeholder="2026-2027" class="mt-1 block w-full rounded-xl border px-3 py-2">
+                    </label>
+                    <label class="text-sm font-semibold">Roster semester
+                        <select name="semester" required class="mt-1 block w-full rounded-xl border px-3 py-2">
+                            <?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option><?= htmlspecialchars($semester, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                        </select>
+                    </label>
+                </div>
+                <label class="text-sm font-semibold">Confirmed enrolled student IDs
+                    <textarea name="students" required rows="4" placeholder="One student ID per line" class="mt-1 block w-full rounded-xl border px-3 py-2"></textarea>
                 </label>
-                <label class="text-xs font-semibold">Source semester
-                    <select id="renewalSourceSemester" data-change="renderRenewalSources" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"><option value="">All semesters</option><?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option><?= $semester ?></option><?php endforeach; ?></select>
+                <label class="text-sm font-semibold">Renewal rules for this term
+                    <textarea name="rules" required rows="4" placeholder="Previous scholarship =&gt; New scholarship" class="mt-1 block w-full rounded-xl border px-3 py-2"></textarea>
+                    <span class="mt-1 block text-xs font-normal text-slate-500">Use exact scholarship names. Repeat a name on both sides to renew the same award. Include only mappings you have verified apply to every listed student.</span>
                 </label>
-                <label class="text-xs font-semibold">Search student / scholarship
-                    <input id="renewalSourceSearch" type="search" data-input="renderRenewalSources" placeholder="Name, ID, or scholarship" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900">
-                </label>
-            </div>
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <label class="inline-flex cursor-pointer items-center gap-2 font-semibold">
-                    <input id="renewalSelectAll" type="checkbox" data-change="toggleAllRenewalSources" class="accent-dyci-blue">
-                    <span>Select all visible</span>
-                </label>
-                <span id="renewalSelectedCount" class="font-semibold tabular-nums text-slate-600 dark:text-slate-300">0 selected</span>
-            </div>
-            <div id="renewalSourceList" class="scholar-form-scroll mt-2 max-h-64 overflow-y-auto rounded-xl border bg-white dark:border-slate-700 dark:bg-slate-900"></div>
-            <form id="carryOverRenewalForm" data-submit="submitCarryOverRenewals" class="mt-4 grid items-end gap-3 sm:grid-cols-3">
-                <label class="text-xs font-semibold">Target school year *
-                    <input name="targetYear" required pattern="\d{4}[-–]\d{4}" value="<?= currentSchoolYear() ?>" placeholder="2026-2027" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal tabular-nums dark:border-slate-700 dark:bg-slate-900">
-                </label>
-                <label class="text-xs font-semibold">Target semester *
-                    <select name="targetSemester" required class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900">
-                        <?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option><?= $semester ?></option><?php endforeach; ?>
-                    </select>
-                </label>
-                <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark disabled:opacity-60">Carry over as Pending</button>
+                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required class="mt-1">I verified enrollment for these students and checked that the listed rules apply for this term.</label>
+                <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Generate renewals</button>
             </form>
+            <div id="enrollmentRenewalResult" class="mt-3 text-sm" aria-live="polite"></div>
         </section>
+        <?php endif; ?>
 
         <section class="rounded-2xl border bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <h2 class="font-bold">2. Renewal queue</h2>

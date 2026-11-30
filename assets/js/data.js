@@ -75,6 +75,7 @@ function requestRecords(request, preview) {
             status.querySelector("span").textContent = "Records are up to date, but the display could not refresh.";
             status.classList.remove("hidden");
         }
+        return records;
     });
     recordsQueue = pending.catch(() => {});
     return pending;

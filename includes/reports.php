@@ -70,6 +70,7 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                 $grants = array_intersect(['TES', 'TDP'], $row['scholarships']);
                 foreach (array_unique($row['scholarships']) as $name) {
                     if ($scholarshipFilter !== '' && $name !== $scholarshipFilter) continue;
+                    $awardStatus = $row['awardDetails'][$name]['status'] ?? $status;
                     $dimensions = match ($groupBy) {
                         'semester' => [$year, $row['semester']],
                         'college' => [$college],
@@ -81,9 +82,9 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                     $key = json_encode($dimensions, JSON_THROW_ON_ERROR);
                     $groups[$key]['students'][$row['id']] = true;
                     $assignment = json_encode([$row['id'], $name, $year, $row['semester']], JSON_THROW_ON_ERROR);
-                    $groups[$key]['assignments'][$assignment] ??= $status;
+                    $groups[$key]['assignments'][$assignment] ??= $awardStatus;
                     $groups[$key]['types'][$name] = true;
-                    if ($status === 'Approved' && count($grants) === 1 && in_array($name, $grants, true) &&
+                    if ($awardStatus === 'Approved' && count($grants) === 1 && in_array($name, $grants, true) &&
                         isset($row['waivedAmount']) && is_numeric($row['waivedAmount'])) {
                         $groups[$key]['waived'][$assignment] ??= (float) $row['waivedAmount'];
                     }

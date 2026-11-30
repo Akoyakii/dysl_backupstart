@@ -106,7 +106,7 @@ try {
         $request = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
     }
     $action = $request['action'] ?? '';
-    if (in_array($action, ['toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item'], true) && !$isAdmin) {
+    if (in_array($action, ['renew-enrolled', 'toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item'], true) && !$isAdmin) {
         respond(403, ['error' => 'Only administrators can update system settings.']);
     }
     if (!$isAdmin && dataEntryLockStatus($db)['locked']) {
@@ -120,7 +120,7 @@ try {
     } elseif ($action === 'restore' && ($request['version'] ?? null) === 1 && is_array($request['records'] ?? null)) {
         $batch = $request['records'];
         if (!$isAdmin) $batch['activities'] = [];
-    } elseif (!in_array($action, ['decide-scholar', 'edit-scholar', 'carry-over-renewals', 'decide-renewal', 'toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item', 'toggle-scholarship-disabled', 'delete-scholarship'], true) &&
+    } elseif (!in_array($action, ['decide-scholar', 'edit-scholar', 'renew-enrolled', 'decide-renewal', 'toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item', 'toggle-scholarship-disabled', 'delete-scholarship'], true) &&
         !(in_array($action, ['add-scholarship', 'edit-scholarship'], true) && is_array($request['type'] ?? null))) {
         throw new InvalidArgumentException('Invalid records request.');
     }
@@ -156,12 +156,14 @@ try {
         } elseif ($action === 'edit-scholar') {
             $changes = editScholarAssignments($db, $request);
             if ($changes !== null) writeAuditEvent($db, $account, 'scholar.assignments_updated', $changes);
-        } elseif ($action === 'carry-over-renewals') {
-            $summary = carryOverRenewals($db, $request);
+        } elseif ($action === 'renew-enrolled') {
+            $renewalSummary = renewVerifiedEnrollment($db, $request);
             writeAuditEvent($db, $account, 'renewal.carried_over', [
-                'Target term' => $summary['targetYear'] . ' · ' . $summary['targetSemester'],
-                'Created' => $summary['created'],
-                'Already present' => $summary['skipped'],
+                'Source' => 'Official enrollment roster',
+                'Target term' => $renewalSummary['targetYear'] . ' · ' . $renewalSummary['targetSemester'],
+                'Created' => $renewalSummary['created'],
+                'Already present' => $renewalSummary['alreadyPresent'],
+                'Needs review' => count($renewalSummary['review']),
             ]);
         } elseif ($action === 'decide-renewal') {
             writeAuditEvent($db, $account, 'renewal.status_changed', decideRenewal($db, $request));
@@ -229,6 +231,7 @@ try {
         error_log('ScholarHub saved records but could not refresh the response.');
         respond(503, ['error' => 'Changes were saved. Reload the records to see the updated data.']);
     }
+    if (isset($renewalSummary)) $records['renewalSummary'] = $renewalSummary;
     respond(200, $records);
 } catch (DomainException $error) {
     respond(409, ['error' => $error->getMessage()]);

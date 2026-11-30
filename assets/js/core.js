@@ -78,16 +78,16 @@ function bindRecordControls() {
             renderScholarshipUsageDetails: () => renderScholarshipUsageDetails(),
             updateProgramOptions,
             restoreBackup: (_event, input) => restoreBackup(input),
-            renderRenewalSources, renderRenewalQueue, toggleAllRenewalSources, updateRenewalSelectionCount,
+            renderRenewalQueue,
         },
         input: {
             renderActivity, renderScholars, renderScholarshipPicker, renderScholarships,
             renderScholarshipUsageRoster,
             renderScholarshipUsageDetails: () => renderScholarshipUsageDetails(),
             formatStudentId: (_event, input) => formatStudentId(input),
-            renderRenewalSources, renderRenewalQueue,
+            renderRenewalQueue,
         },
-        submit: {submitScholar, submitScholarshipType, confirmDeleteScholarship, importScholarSpreadsheet, submitCarryOverRenewals, submitSystemSettings, submitAcademicItem}
+        submit: {submitScholar, submitScholarshipType, confirmDeleteScholarship, importScholarSpreadsheet, submitEnrollmentRenewals, submitSystemSettings, submitAcademicItem}
     };
     Object.entries(actions).forEach(([type, handlers]) => {
         document.addEventListener(type, event => {
@@ -434,7 +434,6 @@ function renderAll(){
     renderScholarships();
     renderActivity();
     renderReports();
-    renderRenewalSources();
     renderRenewalQueue();
     document.getElementById("statScholars").textContent = scholars.length;
     document.getElementById("dashboardScholarshipCount").textContent = window.scholarshipCatalog?.length || 0;
@@ -444,14 +443,40 @@ function renderAll(){
 }
 
 function renderAcademicLists() {
+    const departments = academicLists.departments || [];
+    const departmentNames = new Map(departments.map(item => [String(item.id), item.name]));
+    const programDepartment = document.getElementById("programDepartment");
+    if (programDepartment) {
+        const selected = programDepartment.value;
+        programDepartment.replaceChildren(new Option("Select a department", ""),
+            ...departments.filter(item => !item.disabled).map(item => new Option(item.name, item.id)));
+        if (Array.from(programDepartment.options).some(option => option.value === selected)) programDepartment.value = selected;
+    }
     const render = (id, items, kind, label) => {
         const box = document.getElementById(id);
         if (!box) return;
         const page = tablePage(id + "Pages", items, [], renderAcademicLists);
-        box.innerHTML = page.length ? page.map(item => `<div class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm dark:border-slate-700 ${item.disabled ? "opacity-50" : ""}"><span><b>${escapeHtml(kind === "program" ? item.code : item.name)}</b>${kind === "program" ? ` <span class="text-slate-500">${escapeHtml(item.name)}</span>` : ""}</span><span class="flex gap-3"><button type="button" data-click="toggleAcademicItem" data-kind="${kind}" data-id="${item.id}" data-disabled="${item.disabled ? "false" : "true"}" class="text-xs font-bold text-dyci-blue dark:text-blue-300">${item.disabled ? "Enable" : "Disable"}</button><button type="button" data-click="deleteAcademicItem" data-kind="${kind}" data-id="${item.id}" class="text-xs font-bold text-rose-700 dark:text-rose-300">Remove</button></span></div>`).join("") : `<p class="text-sm text-slate-500">No ${label} added yet.</p>`;
+        const renderItem = item => `<div class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm dark:border-slate-700 ${item.disabled ? "opacity-50" : ""}"><span><b>${escapeHtml(kind === "program" ? item.code : item.name)}</b>${kind === "program" ? ` <span class="text-slate-500">${escapeHtml(item.name)}</span>` : ""}</span><span class="flex gap-3"><button type="button" data-click="toggleAcademicItem" data-kind="${kind}" data-id="${item.id}" data-disabled="${item.disabled ? "false" : "true"}" class="text-xs font-bold text-dyci-blue dark:text-blue-300">${item.disabled ? "Enable" : "Disable"}</button><button type="button" data-click="deleteAcademicItem" data-kind="${kind}" data-id="${item.id}" class="text-xs font-bold text-rose-700 dark:text-rose-300">Remove</button></span></div>`;
+        if (kind === "program" && page.length) {
+            const groups = new Map();
+            for (const item of page) {
+                const name = departmentNames.get(String(item.department_id)) || "Unassigned";
+                if (!groups.has(name)) groups.set(name, []);
+                groups.get(name).push(item);
+            }
+            box.innerHTML = [...groups].map(([name, programs]) => `<section class="space-y-2">
+                <h4 class="pt-2 text-xs font-bold uppercase tracking-wide text-slate-500">${escapeHtml(name)}</h4>
+                ${programs.map(renderItem).join("")}
+            </section>`).join("");
+        } else {
+            box.innerHTML = page.map(renderItem).join("") || `<p class="text-sm text-slate-500">No ${label} added yet.</p>`;
+        }
     };
     render("departmentList", academicLists.departments || [], "department", "departments");
-    render("programList", academicLists.programs || [], "program", "programs");
+    const programs = [...(academicLists.programs || [])].sort((a, b) =>
+        (departmentNames.get(String(a.department_id)) || "Unassigned").localeCompare(departmentNames.get(String(b.department_id)) || "Unassigned")
+        || a.code.localeCompare(b.code, undefined, {numeric: true}));
+    render("programList", programs, "program", "programs");
     const fees = document.getElementById("coverageFeeList");
     if (fees) {
         updateSelectOptions("coverageFeeGroup", "Select a group", academicLists.coverageGroups || ["Tuition", "Laboratory", "Miscellaneous", "Other Fees"]);
@@ -484,6 +509,7 @@ async function submitAcademicItem(event) {
     const form = event.target, data = new FormData(form), item = {value: (data.get("value") || "").trim()};
     if (data.get("code")) item.code = (data.get("code") || "").trim();
     if (data.get("group")) item.group = data.get("group");
+    if (data.get("department_id")) item.department_id = data.get("department_id");
     const kind = data.get("kind");
     try {
         await requestRecords({action: "add-academic-item", kind, item});
@@ -510,7 +536,6 @@ function syncCustomSemesters() {
     const custom = (window._semesters || []).map(s => s.semester).filter(Boolean);
     const allTerms = [...new Set([...base, ...custom])];
     updateSelectOptions("scholarSemester", "All semesters", allTerms);
-    updateSelectOptions("renewalSourceSemester", "All semesters", allTerms);
     updateSelectOptions("renewalQueueSemester", "All semesters", allTerms);
     const analyticsSem = document.getElementById("analyticsSemester");
     if (analyticsSem) {

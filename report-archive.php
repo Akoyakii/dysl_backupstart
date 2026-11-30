@@ -67,7 +67,7 @@ try {
         session_write_close();
         $previewRecords = $records = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
-        $records['catalog'] = scholarshipCatalog($db);
+        $records['catalog'] = $reportCatalog = scholarshipCatalog($db);
         $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college, $groupBy, $metrics, $scholarship);
         if ($type === 'college-semester-summary' || isset(FIXED_SUMMARY_GROUPS[$type])) {
             $snapshot['group_by'] = $groupBy;
@@ -179,7 +179,7 @@ try {
         $previewRecords = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
         $reportRecords = $previewRecords;
-        $reportRecords['catalog'] = scholarshipCatalog($db);
+        $reportRecords['catalog'] = $reportCatalog = scholarshipCatalog($db);
         $snapshot = buildReportSnapshot($type, $reportRecords, $audit, '', '');
         $title = $reportTitles[$type];
         $previewQuery = 'preview=' . rawurlencode($type);
@@ -206,7 +206,7 @@ try {
     $archives = $list->fetchAll(PDO::FETCH_ASSOC);
     $years = [];
     $collegeOptions = [];
-    $scholarshipOptions = [];
+    $scholarshipOptions = array_fill_keys(array_column($reportCatalog ?? scholarshipCatalog($db), 0), true);
     foreach ($previewRecords ?? readRecords($db, false) as $kind => $rows) {
         if ($kind === 'activities') continue;
         foreach ($rows as $row) {

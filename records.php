@@ -120,7 +120,7 @@ try {
     } elseif ($action === 'restore' && ($request['version'] ?? null) === 1 && is_array($request['records'] ?? null)) {
         $batch = $request['records'];
         if (!$isAdmin) $batch['activities'] = [];
-    } elseif (!in_array($action, ['decide-scholar', 'edit-scholar', 'carry-over-renewals', 'decide-renewal', 'toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item', 'add-semester', 'toggle-scholarship-disabled', 'delete-scholarship'], true) &&
+    } elseif (!in_array($action, ['decide-scholar', 'edit-scholar', 'carry-over-renewals', 'decide-renewal', 'toggle-data-lock', 'save-system-settings', 'add-academic-item', 'toggle-academic-item', 'delete-academic-item', 'toggle-scholarship-disabled', 'delete-scholarship'], true) &&
         !(in_array($action, ['add-scholarship', 'edit-scholarship'], true) && is_array($request['type'] ?? null))) {
         throw new InvalidArgumentException('Invalid records request.');
     }
@@ -199,12 +199,6 @@ try {
             $id = filter_var($request['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             deleteAcademicListItem($db, $kind, (int) $id);
             writeAuditEvent($db, $account, 'system.academic_item_removed', ['Type' => $kind, 'ID' => (int) $id]);
-        } elseif ($action === 'add-semester') {
-            $addedSem = addSemester($db, (string) ($request['schoolYear'] ?? ''), (string) ($request['semester'] ?? ''));
-            writeAuditEvent($db, $account, 'system.semester_added', [
-                'School year' => $addedSem['school_year'],
-                'Semester' => $addedSem['semester'],
-            ]);
         } else {
             $insert = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');
             foreach ($kinds as $kind) {

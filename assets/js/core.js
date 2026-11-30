@@ -87,7 +87,7 @@ function bindRecordControls() {
             formatStudentId: (_event, input) => formatStudentId(input),
             renderRenewalSources, renderRenewalQueue,
         },
-        submit: {submitScholar, submitScholarshipType, importScholarSpreadsheet, submitNewSemester, submitCarryOverRenewals, submitSystemSettings, submitAcademicItem}
+        submit: {submitScholar, submitScholarshipType, importScholarSpreadsheet, submitCarryOverRenewals, submitSystemSettings, submitAcademicItem}
     };
     Object.entries(actions).forEach(([type, handlers]) => {
         document.addEventListener(type, event => {
@@ -490,7 +490,7 @@ async function deleteAcademicItem(kind, id) {
 }
 
 function syncCustomSemesters() {
-    const base = ["1st Semester", "2nd Semester", "Summer"];
+    const base = ["1st Semester", "2nd Semester"];
     const custom = (window._semesters || []).map(s => s.semester).filter(Boolean);
     const allTerms = [...new Set([...base, ...custom])];
     updateSelectOptions("scholarSemester", "All semesters", allTerms);
@@ -622,27 +622,6 @@ function updateDataLockBanner() {
     }
 }
 
-async function submitNewSemester(event) {
-    event.preventDefault();
-    const form = event.target;
-    const button = form.querySelector('[type="submit"]');
-    if (button.disabled) return;
-    const f = new FormData(form);
-    button.disabled = true;
-    try {
-        await requestRecords({
-            action: "add-semester",
-            schoolYear: (f.get("schoolYear") || "").trim(),
-            semester: (f.get("semester") || "").trim(),
-        });
-        form.reset();
-        showToast("Semester added.");
-    } catch (error) {
-        showToast(error.message);
-    } finally {
-        button.disabled = false;
-    }
-}
 
 async function toggleDataLock() {
     const button = document.querySelector('[data-click="toggleDataLock"]');

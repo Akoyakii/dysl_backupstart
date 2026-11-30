@@ -2,7 +2,7 @@
 
 class DatabaseConfigurationException extends RuntimeException {}
 
-const SCHOLAR_SEMESTERS = ['1st Semester', '2nd Semester', 'Summer'];
+const SCHOLAR_SEMESTERS = ['1st Semester', '2nd Semester'];
 
 function formatPhilippineTime(string $timestamp): string
 {
@@ -189,24 +189,10 @@ function setDataEntryLock(PDO $db, bool $locked, string $reason): array
 
 function availableSemesters(PDO $db): array
 {
-    $rows = $db->query('SELECT school_year, semester FROM semesters ORDER BY school_year DESC, id ASC')->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $db->query("SELECT school_year, semester FROM semesters WHERE LOWER(TRIM(semester)) <> 'summer' ORDER BY school_year DESC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
     return $rows;
 }
 
-function addSemester(PDO $db, string $schoolYear, string $semester): array
-{
-    $year = canonicalReportYear($schoolYear);
-    if (!preg_match('/^\d{4}\x{2013}\d{4}$/uD', $year)) {
-        throw new InvalidArgumentException('Enter a school year such as 2025-2026.');
-    }
-    $term = trim($semester);
-    if (!preg_match('/\A[^\x00-\x1F\x7F]{1,20}\z/u', $term)) {
-        throw new InvalidArgumentException('Enter a valid semester name (up to 20 characters).');
-    }
-    $stmt = $db->prepare('INSERT INTO semesters (school_year, semester, created_at) VALUES (?, ?, UTC_TIMESTAMP())');
-    $stmt->execute([$year, $term]);
-    return ['school_year' => $year, 'semester' => $term];
-}
 
 function toggleScholarshipTypeDisabled(PDO $db, string $name, bool $disabled): array
 {
@@ -415,6 +401,9 @@ function readSystemSettings(PDO $db): array
         if ((int) ($error->errorInfo[1] ?? 0) !== 1146) {
             throw $error;
         }
+    }
+    if (strcasecmp(trim($settings['activeSemester']), 'summer') === 0) {
+        $settings['activeSemester'] = defaultSystemSettings()['activeSemester'];
     }
     return $settings;
 }

@@ -6,7 +6,6 @@ const REPORT_TITLES = [
     'scholarship-types-summary' => 'Scholarship Types Summary',
     'college-semester-summary' => 'College and Semester Summary',
     'activity-history' => 'Activity History',
-    'requirement-report' => 'Requirement Report',
 ];
 
 const SUMMARY_GROUPS = [
@@ -146,23 +145,6 @@ function reportRows(string $report, array $records, array $audit, string $groupB
             }
             foreach ($records['activities'] as $activity) {
                 yield [$activity[0], $activity[1], '', $activity[2]];
-            }
-            break;
-        case 'requirement-report':
-            yield ['Student ID', 'Student name', 'Scholar status', 'Record completeness', 'Missing fields'];
-            foreach ($records['scholars'] as $scholar) {
-                $missing = [];
-                foreach (['id' => 'Student ID', 'name' => 'Student name', 'course' => 'Course / year',
-                    'period' => 'School year', 'status' => 'Scholar status'] as $field => $label) {
-                    if (trim($scholar[$field] ?? '') === '') {
-                        $missing[] = $label;
-                    }
-                }
-                if (!$scholar['scholarship']) {
-                    $missing[] = 'Scholarship assignment';
-                }
-                yield [$scholar['id'], $scholar['name'], $scholar['status'],
-                    $missing ? 'Incomplete' : 'Complete', implode(', ', $missing)];
             }
             break;
     }

@@ -180,14 +180,16 @@ try {
         $reportOffset = ($reportPage - 1) * $reportPageSize;
     }
 
-    $before = filter_var($_GET['before'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $list = $db->prepare("SELECT id, report_type, generated_at FROM report_archive
-        WHERE (? = 1 OR report_type <> 'activity-history')" .
-        ($before !== false ? ' AND id < ?' : '') . ' ORDER BY id DESC LIMIT 16');
-    $list->execute($before !== false ? [(int) $isAdmin, $before] : [(int) $isAdmin]);
+    $visibleReports = " WHERE report_type <> 'requirement-report' AND (? = 1 OR report_type <> 'activity-history')";
+    $count = $db->prepare('SELECT COUNT(*) FROM report_archive' . $visibleReports);
+    $count->execute([(int) $isAdmin]);
+    $archivePages = max(1, (int) ceil((int) $count->fetchColumn() / 15));
+    $archivePage = min($archivePages, filter_var($_GET['archive_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1);
+    $archiveOffset = ($archivePage - 1) * 15;
+    $list = $db->prepare('SELECT id, report_type, generated_at FROM report_archive' . $visibleReports
+        . " ORDER BY id DESC LIMIT 15 OFFSET $archiveOffset");
+    $list->execute([(int) $isAdmin]);
     $archives = $list->fetchAll(PDO::FETCH_ASSOC);
-    $hasOlder = count($archives) > 15;
-    $archives = array_slice($archives, 0, 15);
     $years = [];
     $collegeOptions = [];
     $scholarshipOptions = [];
@@ -320,6 +322,41 @@ require __DIR__ . '/config.php';
                     class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Export CSV</button>
                 <?php endif; ?>
             </div>
+            <?php
+            $graphMetrics = [...array_values(SUMMARY_METRICS), 'Assignments', 'Availments', 'Approved', 'Pending', 'Not approved', 'Amount waived (PHP)'];
+            $graphColumns = array_intersect($snapshot['columns'], $graphMetrics);
+            ?>
+            <?php if ($graphColumns && $snapshot['rows']): ?>
+                <details class="border-b p-5 dark:border-slate-800">
+                    <summary class="cursor-pointer font-bold">Report graphs</summary>
+                    <p class="mt-2 text-sm text-slate-500">Top 10 results for each numeric metric in this report.</p>
+                    <div class="mt-4 grid gap-6 lg:grid-cols-2">
+                        <?php foreach ($graphColumns as $column => $metric): ?>
+                            <?php
+                            $bars = [];
+                            foreach ($snapshot['rows'] as $row) {
+                                if (!is_numeric($row[$column] ?? null)) continue;
+                                $labels = array_diff_key($row, $graphColumns);
+                                $label = implode(' · ', array_slice($labels, 0, 3)) ?: 'Overall total';
+                                $bars[] = ['label' => $label, 'value' => (float) $row[$column]];
+                            }
+                            usort($bars, static fn(array $a, array $b): int => $b['value'] <=> $a['value']);
+                            $max = max(1, $bars[0]['value'] ?? 0);
+                            ?>
+                            <section>
+                                <h3 class="text-sm font-semibold"><?= reportText($metric) ?></h3>
+                                <?php if (!$bars): ?><p class="text-sm text-slate-500">No numeric values recorded.</p><?php endif; ?>
+                                <?php foreach (array_slice($bars, 0, 10) as $bar): ?>
+                                    <div class="mt-2 text-xs">
+                                        <div class="flex justify-between gap-3"><span><?= reportText($bar['label']) ?></span><span class="tabular-nums"><?= reportText(number_format($bar['value'], str_contains($metric, '(PHP)') ? 2 : 0)) ?></span></div>
+                                        <meter min="0" max="<?= reportText((string) $max) ?>" value="<?= reportText((string) $bar['value']) ?>" aria-label="<?= reportText($metric . ' for ' . $bar['label']) ?>" class="w-full"></meter>
+                                    </div>
+                                <?php endforeach; ?>
+                            </section>
+                        <?php endforeach; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
             <div class="scholar-form-scroll max-h-[55dvh] overflow-auto" role="region" aria-label="Report preview rows" tabindex="0">
                 <table class="w-full text-left text-sm">
                     <thead class="sticky top-0 bg-slate-50 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><?php foreach ($snapshot['columns'] as $column): ?><th scope="col" class="px-4 py-3"><?= reportText($column) ?></th><?php endforeach; ?></tr></thead>
@@ -349,7 +386,7 @@ require __DIR__ . '/config.php';
             <?php endif; ?>
         </section>
     <?php endif; ?>
-    <section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <section id="saved-reports" class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 class="mb-3 font-bold">Saved reports</h2>
         <?php if (!$archives): ?><p class="text-sm text-slate-600">No reports on this page.</p><?php endif; ?>
         <ul class="divide-y dark:divide-slate-800">
@@ -360,10 +397,11 @@ require __DIR__ . '/config.php';
                 </li>
             <?php endforeach; ?>
         </ul>
-        <div class="mt-3 flex gap-4 text-sm font-semibold text-dyci-blue">
-            <?php if ($before !== false): ?><a href="report-archive">Newest reports</a><?php endif; ?>
-            <?php if ($hasOlder): ?><a href="report-archive?before=<?= reportText(end($archives)['id']) ?>">Older reports</a><?php endif; ?>
-        </div>
+        <nav aria-label="Saved report pages" class="mt-3 flex items-center gap-4 text-sm">
+            <span>Page <?= $archivePage ?> of <?= $archivePages ?></span>
+            <?php if ($archivePage > 1): ?><a class="font-semibold underline" href="?archive_page=<?= $archivePage - 1 ?>#saved-reports">Previous</a><?php endif; ?>
+            <?php if ($archivePage < $archivePages): ?><a class="font-semibold underline" href="?archive_page=<?= $archivePage + 1 ?>#saved-reports">Next</a><?php endif; ?>
+        </nav>
     </section>
     </div>
 </main>

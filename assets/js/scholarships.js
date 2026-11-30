@@ -64,10 +64,26 @@ function renderScholarships(){
         if (codeCategories.has(selectedCode)) categorySelect.value = selectedCode;
     }
     const coverageBox = document.getElementById("scholarshipCoverageOptions");
-    if (coverageBox && !coverageBox.childElementCount) coverageBox.innerHTML = Object.entries(scholarshipCoverageGroups).map(([group, values]) => {
-        if (values.length === 1) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}"> <span>${escapeHtml(group)}</span></label>`;
-        return `<details class="rounded-lg border dark:border-slate-700"><summary class="cursor-pointer px-3 py-2 text-xs font-semibold">${escapeHtml(group)}</summary><div class="grid gap-2 border-t p-3 dark:border-slate-700">${values.map(value => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="coverage[]" value="${escapeHtml(value)}"> <span>${escapeHtml(value)}</span></label>`).join("")}</div></details>`;
-    }).join("");
+    if (coverageBox && !coverageBox.childElementCount) {
+        coverageBox.innerHTML = Object.entries(scholarshipCoverageGroups).map(([group, values]) => {
+            if (values.length === 1) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}"> <span>${escapeHtml(group)}</span></label>`;
+            return `<details class="rounded-lg border dark:border-slate-700">
+                <summary class="cursor-pointer px-3 py-2 text-xs font-semibold">${escapeHtml(group)}</summary>
+                <div class="grid gap-2 border-t p-3 dark:border-slate-700">
+                    <button type="button" data-select-coverage aria-label="Select all ${escapeHtml(group)} fees"
+                        class="justify-self-start rounded-lg border px-2 py-1 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Select all</button>
+                    ${values.map(value => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="coverage[]" value="${escapeHtml(value)}"> <span>${escapeHtml(value)}</span></label>`).join("")}
+                </div>
+            </details>`;
+        }).join("");
+        coverageBox.querySelectorAll("[data-select-coverage]").forEach(button => {
+            button.addEventListener("click", () => {
+                for (const checkbox of button.closest("details").querySelectorAll('input[name="coverage[]"]')) {
+                    checkbox.checked = true;
+                }
+            });
+        });
+    }
     const percentageSelect = document.getElementById("scholarshipPercentageValue");
     if (percentageSelect && !percentageSelect.childElementCount) percentageSelect.innerHTML = `<option value="">Select percentage</option>` + [10,20,25,30,40,50,60,75,100].map(value => `<option value="${value}">${value}%</option>`).join("");
     const filter = updateSelectOptions("scholarshipFilter", "All categories", categories);

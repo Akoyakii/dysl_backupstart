@@ -6,7 +6,7 @@
 <?php
 $reportSections = [
     'Funding and decisions' => ['internal-discounts' => 'Internal Scholarship Discounts', 'external-grants' => 'External Grant Decisions'],
-    'Academic summaries' => ['semester-summary' => 'Per-Semester Summary', 'college-summary' => 'College Summary', 'scholarship-summary' => 'Scholarship Summary'],
+    'Academic summaries' => ['enrollment-summary' => 'Current Enrollment Summary', 'semester-summary' => 'Per-Semester Summary', 'college-summary' => 'College Summary', 'scholarship-summary' => 'Scholarship Summary'],
     'Records and reference' => ['scholar-master-list' => 'Scholar Master List', 'scholarship-types-summary' => 'Scholarship Types Summary'],
 ];
 if ($isAdmin) $reportSections['Records and reference']['activity-history'] = 'Activity History';

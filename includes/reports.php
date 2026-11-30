@@ -8,6 +8,7 @@ const REPORT_TITLES = [
     'external-grants' => 'External Grant Decisions',
     'college-summary' => 'College Summary',
     'semester-summary' => 'Per-Semester Summary',
+    'enrollment-summary' => 'Current Enrollment Summary',
     'college-semester-summary' => 'College and Semester Summary',
     'activity-history' => 'Activity History',
 ];
@@ -145,6 +146,17 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                         $row['waivedAmount'] ?? 'Not recorded'];
                 }
             }
+            break;
+        case 'enrollment-summary':
+            yield ['School year', 'Semester', 'College', 'Enrollment status', 'Unique students'];
+            $groups = [];
+            foreach ($records['scholars'] as $student) {
+                $key = json_encode([$student['period'] ?? '', $student['semester'] ?? '',
+                    reportCollege($student['course'] ?? ''), ($student['enrollmentStatus'] ?? '') ?: 'Not recorded'], JSON_THROW_ON_ERROR);
+                $groups[$key][$student['id']] = true;
+            }
+            ksort($groups, SORT_NATURAL);
+            foreach ($groups as $key => $students) yield [...json_decode($key, true), count($students)];
             break;
         case 'college-summary':
         case 'semester-summary':

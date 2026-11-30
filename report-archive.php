@@ -74,6 +74,17 @@ try {
             $snapshot['metrics'] = $metrics;
             $snapshot['scholarship'] = $scholarship;
         }
+        $snapshot['available_columns'] = $snapshot['columns'];
+        if (($_POST['field_report'] ?? '') === $type) {
+            $hidden = $_POST['omit'] ?? [];
+            if (!is_array($hidden)) stopRequest(400, 'Choose valid report fields.');
+            $indices = array_keys(array_diff($snapshot['columns'], array_filter($hidden, 'is_string')));
+            if (!$indices) stopRequest(400, 'Include at least one field.');
+            $project = static fn(array $row): array => array_map(static fn(int $i) => $row[$i], $indices);
+            $snapshot['columns'] = $project($snapshot['columns']);
+            $snapshot['rows'] = array_map($project, $snapshot['rows']);
+        }
+        $snapshot['chart'] = in_array($_POST['chart'] ?? '', ['bars', 'trend'], true) ? $_POST['chart'] : 'none';
         if ($intent === 'export') {
             writeAuditEvent($db, $account, 'report.downloaded', ['Report' => REPORT_TITLES[$type]]);
             header('Content-Type: text/csv; charset=UTF-8');
@@ -296,6 +307,21 @@ require __DIR__ . '/config.php';
                     <?php endforeach; ?>
                 </div>
             </fieldset>
+            <?php if ($snapshot): ?>
+            <details data-fields-for="<?= reportText($selected['report_type'] ?? $type) ?>" class="rounded-xl border p-3 sm:col-span-2 lg:col-span-4">
+                <summary class="cursor-pointer font-semibold">Choose report fields</summary>
+                <input type="hidden" name="field_report" value="<?= reportText($selected['report_type'] ?? $type) ?>">
+                <div class="mt-3 flex flex-wrap gap-4"><?php foreach ($snapshot['available_columns'] ?? $snapshot['columns'] as $field): ?>
+                    <label><input type="checkbox" data-column="<?= reportText($field) ?>" <?= in_array($field, $snapshot['columns'], true) ? 'checked' : '' ?>> <?= reportText($field) ?></label>
+                <?php endforeach; ?></div>
+            </details>
+            <?php endif; ?>
+            <label class="text-sm font-semibold">Graph
+                <select name="chart" class="mt-1 block w-full rounded-xl border px-3 py-2">
+                <?php foreach (['none'=>'Table only','bars'=>'Bar chart','trend'=>'Time series with trendline'] as $key=>$label): ?>
+                    <option value="<?= $key ?>" <?= ($snapshot['chart'] ?? 'none') === $key ? 'selected' : '' ?>><?= $label ?></option>
+                <?php endforeach; ?></select>
+            </label>
             <div class="flex flex-wrap gap-2 sm:col-span-2">
                 <button type="submit" name="intent" value="preview" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Preview report</button>
                 <button type="submit" name="intent" value="save" class="rounded-xl border px-4 py-2.5 text-sm font-bold">Save report</button>
@@ -329,8 +355,52 @@ require __DIR__ . '/config.php';
             $graphMetrics = [...array_values(SUMMARY_METRICS), 'Assignments', 'Availments', 'Approved', 'Pending', 'Not approved', 'Amount waived (PHP)'];
             $graphColumns = array_intersect($snapshot['columns'], $graphMetrics);
             ?>
-            <?php if ($graphColumns && $snapshot['rows']): ?>
-                <details class="border-b p-5 dark:border-slate-800">
+            <?php if (($snapshot['chart'] ?? '') === 'trend' && $snapshot['rows']):
+                $yearIndex = array_search('School year', $snapshot['columns'], true);
+                $termIndex = array_search('Semester', $snapshot['columns'], true);
+                $dateIndex = array_search('Timestamp', $snapshot['columns'], true);
+                $trendMetric = null;
+                foreach (['Internal percentage discounts (PHP)', 'Scholarship assignments', 'Assignments', 'Availments', 'Unique students'] as $metric) {
+                    $index = array_search($metric, $snapshot['columns'], true);
+                    if ($index !== false) { $trendMetric = $index; break; }
+                }
+                $points = [];
+                foreach ($snapshot['rows'] as $row) {
+                    $period = $yearIndex !== false ? trim((string)$row[$yearIndex]) : '';
+                    if ($period === 'Total') continue;
+                    if ($period && $termIndex !== false) $period .= ' ' . $row[$termIndex];
+                    if (!$period && $dateIndex !== false && ($time = strtotime($row[$dateIndex])) !== false) $period = date('Y-m', $time);
+                    if ($period !== '') $points[$period] = ($points[$period] ?? 0) + ($trendMetric === null ? 1 : (float)$row[$trendMetric]);
+                }
+                ksort($points, SORT_NATURAL);
+                ?>
+                <div class="border-b p-5"><h3 class="font-bold"><?= reportText($trendMetric === null ? "Report rows" : $snapshot['columns'][$trendMetric]) ?> by period</h3>
+                <?php if (count($points) < 2): ?><p>Include school year or timestamp and at least two reporting periods to draw a trendline.</p>
+                <?php else:
+                    $values = array_values($points); $n = count($values); $mean = array_sum($values) / $n;
+                    $center = ($n - 1) / 2; $numerator = $denominator = 0;
+                    foreach ($values as $i => $v) { $numerator += ($i-$center)*($v-$mean); $denominator += ($i-$center)**2; }
+                    $slope = $numerator / $denominator;
+                    $start = $mean - $slope*$center; $end = $mean + $slope*$center;
+                    $floor = min(0,$start,$end); $peak = max(1,max($values),$start,$end);
+                    $y = static fn($v) => round(94-88*($v-$floor)/($peak-$floor),2);
+                    $coords = []; foreach ($values as $i=>$v) $coords[] = round(5+490*$i/($n-1),2).','.$y($v);
+                ?>
+                <svg viewBox="0 0 500 100" class="w-full max-w-3xl" role="img" aria-label="Values by period and dashed linear trendline">
+                <polyline fill="none" stroke="currentColor" stroke-width="2" points="<?= implode(' ', $coords) ?>"/>
+                <line x1="5" x2="495" y1="<?= $y($start) ?>" y2="<?= $y($end) ?>" stroke="currentColor" stroke-dasharray="5 4"/></svg>
+                <p class="text-xs"><?= reportText(implode(' ? ', array_map(static fn($k,$v) => "$k ($v)", array_keys($points), $values))) ?></p>
+                <?php endif; ?></div>
+            <?php endif; ?>
+            <?php if (($snapshot['chart'] ?? '') === 'bars' && !$graphColumns && $snapshot['rows']): ?>
+                <div class="border-b p-5"><h3 class="font-bold">Row counts by <?= reportText($snapshot['columns'][0]) ?></h3>
+                <?php $counts = array_count_values(array_map('strval',array_column($snapshot['rows'],0))); arsort($counts);
+                foreach (array_slice($counts,0,10,true) as $label=>$count): ?>
+                <p><?= reportText($label) ?> ? <?= $count ?> <meter value="<?= $count ?>" max="<?= max($counts) ?>"></meter></p>
+                <?php endforeach; ?></div>
+            <?php endif; ?>
+            <?php if (($snapshot['chart'] ?? '') === 'bars' && $graphColumns && $snapshot['rows']): ?>
+                <details open class="border-b p-5 dark:border-slate-800">
                     <summary class="cursor-pointer font-bold">Report graphs</summary>
                     <p class="mt-2 text-sm text-slate-500">Top 10 results for each numeric metric in this report.</p>
                     <div class="mt-4 grid gap-6 lg:grid-cols-2">
@@ -413,6 +483,8 @@ require __DIR__ . '/config.php';
 const builder = document.getElementById("report-builder");
 function updateReportControls() {
     const type = builder.elements.type.value;
+    const fields = builder.querySelector("[data-fields-for]");
+    if (fields) fields.hidden = fields.dataset.fieldsFor !== type;
     const summary = ["college-summary", "semester-summary", "college-semester-summary"].includes(type);
     const options = builder.querySelector("fieldset");
     options.hidden = !summary;
@@ -425,6 +497,25 @@ function updateReportControls() {
         field.disabled = !visible;
     }
 }
+builder.addEventListener("submit", event => {
+    builder.querySelectorAll('input[name="omit[]"]').forEach(input => input.remove());
+    const fields = builder.querySelector("[data-fields-for]");
+    if (!fields || fields.hidden) return;
+    if (!fields.querySelector("[data-column]:checked")) {
+        event.preventDefault();
+        fields.open = true;
+        const first = fields.querySelector("[data-column]");
+        first.setCustomValidity("Include at least one field.");
+        first.reportValidity();
+        first.setCustomValidity("");
+        return;
+    }
+    for (const box of fields.querySelectorAll("[data-column]:not(:checked)")) {
+        const input = document.createElement("input");
+        input.type = "hidden"; input.name = "omit[]"; input.value = box.dataset.column;
+        builder.append(input);
+    }
+});
 builder.elements.type.addEventListener("change", updateReportControls);
 updateReportControls();
 bindWorkspaceControls();

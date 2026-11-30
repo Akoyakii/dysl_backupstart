@@ -116,29 +116,42 @@ function renderScholarships(){
             </details>`;
         }).join("") || emptyScholarships();
     } else {
-        container.className = "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3";
+        const groupKey = name => name.replace(/\s*\d.*$/, "").replace(/\s*(?:—|–|â€”|â€“|-).*$/, "").trim() || name;
         const groups = new Map();
-        page.forEach(s => {
-            const code = s[0].replace(/\s*\d.*$/, "").replace(/\s*[â€”â€“-].*$/, "").trim() || s[0];
+        for (const item of window.scholarshipCatalog) {
+            const code = groupKey(item[0]);
             if (!groups.has(code)) groups.set(code, []);
-            groups.get(code).push(s);
-        });
-        container.innerHTML = [...groups].map(([code, items]) => `<details class="group relative self-start rounded-2xl border bg-white shadow-sm transition-shadow open:shadow-md dark:border-slate-800 dark:bg-slate-900">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 bg-slate-50/80 px-5 py-4 [&::-webkit-details-marker]:hidden dark:bg-slate-800/60">
-                <span class="min-w-0"><span class="block text-lg font-black tracking-tight">${escapeHtml(code)}</span><span class="mt-1 block text-xs font-medium text-slate-500">${items.length} scholarship option${items.length === 1 ? "" : "s"}</span></span>
-                <span aria-hidden="true" class="text-xl text-slate-400 transition-transform group-open:rotate-180">⌄</span>
-            </summary>
-            <div class="absolute left-0 right-0 top-full z-30 mt-2 max-h-[min(60vh,36rem)] space-y-3 overflow-y-auto rounded-2xl border bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900">${items.map(s => {
-                const isDisabled = Boolean(s[6]);
-                return `<article class="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-dyci-blue/40 dark:border-slate-700 dark:bg-slate-900 ${isDisabled ? "opacity-60" : ""}">
-                    <div class="flex items-center justify-between gap-3"><span class="text-xs font-black uppercase tracking-widest text-slate-400">${escapeHtml(s[7] || scholarshipCode(s[0]) || s[1])}</span><span class="tabular-nums text-sm font-bold text-dyci-blue dark:text-blue-300">Benefit: ${escapeHtml(s[4])}</span></div>
-                    <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(s[0].replace(new RegExp(`^${s[7] || scholarshipCode(s[0])}\\s*`, "i"), "") || s[0])}</h3>
-                    <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">${escapeHtml(s[2])}</p>
-                    <p class="mt-3 text-xs text-slate-500">Coverage: <b class="text-slate-700 dark:text-slate-200">${escapeHtml(s[3])}</b></p>
-                    ${canEdit ? `<div class="mt-3 flex flex-wrap gap-3"><button type="button" data-click="editScholarshipType" data-scholarship-name="${escapeHtml(s[0])}" class="text-sm font-bold text-dyci-blue hover:underline dark:text-blue-400">Edit</button><button type="button" data-click="deleteScholarship" data-scholarship-name="${escapeHtml(s[0])}" class="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300">Delete</button></div>` : ""}
-                </article>`;
-            }).join("")}</div>
-        </details>`).join("") || emptyScholarships();
+            groups.get(code).push(item);
+        }
+        const visibleGroups = new Set(page.map(item => groupKey(item[0])));
+        const dialog = document.getElementById("scholarshipGroupDialog");
+        const renderGroup = code => {
+            const items = groups.get(code) || [];
+            document.getElementById("scholarshipGroupTitle").textContent = code;
+            document.getElementById("scholarshipGroupItems").innerHTML = items.map(s => {
+            const isDisabled = Boolean(s[6]);
+            return `<article class="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-dyci-blue/40 dark:border-slate-700 dark:bg-slate-900 ${isDisabled ? "opacity-60" : ""}">
+                <div class="flex items-center justify-between gap-3"><span class="text-xs font-black uppercase tracking-widest text-slate-400">${escapeHtml(s[7] || scholarshipCode(s[0]) || s[1])}</span><span class="tabular-nums text-sm font-bold text-dyci-blue dark:text-blue-300">Benefit: ${escapeHtml(s[4])}</span></div>
+                <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(s[0])}</h3>
+                <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">${escapeHtml(s[2])}</p>
+                <p class="mt-3 text-xs text-slate-500">Coverage: <b class="text-slate-700 dark:text-slate-200">${escapeHtml(s[3])}</b></p>
+                ${canEdit ? `<div class="mt-3 flex flex-wrap gap-3"><button type="button" data-click="editScholarshipType" data-scholarship-name="${escapeHtml(s[0])}" class="text-sm font-bold text-dyci-blue hover:underline dark:text-blue-400">Edit</button><button type="button" data-click="deleteScholarship" data-scholarship-name="${escapeHtml(s[0])}" class="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300">Delete</button></div>` : ""}
+            </article>`;
+            }).join("") || '<p class="text-sm text-slate-500">No scholarships in this group.</p>';
+        };
+        container.innerHTML = [...visibleGroups].map(code => {
+            const count = groups.get(code).length;
+            return `<button type="button" aria-haspopup="dialog" data-scholarship-group="${escapeHtml(code)}" class="flex w-full items-center justify-between gap-4 rounded-2xl border bg-white px-5 py-4 text-left shadow-sm transition-colors hover:border-dyci-blue/40 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800">
+                <span><span class="block text-lg font-black">${escapeHtml(code)}</span><span class="block text-xs text-slate-500">${count} scholarship option${count === 1 ? "" : "s"}</span></span>
+                <span aria-hidden="true" class="text-slate-500">&rsaquo;</span>
+            </button>`;
+        }).join("") || emptyScholarships();
+        container.querySelectorAll("[data-scholarship-group]").forEach(button => button.addEventListener("click", () => {
+            dialog.dataset.group = button.dataset.scholarshipGroup;
+            renderGroup(dialog.dataset.group);
+            dialog.showModal();
+        }));
+        if (dialog.open) renderGroup(dialog.dataset.group);
     }
 }
 

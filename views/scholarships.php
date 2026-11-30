@@ -45,5 +45,12 @@
 </div>
 </div>
 <div id="scholarshipCards" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+<dialog id="scholarshipGroupDialog" aria-labelledby="scholarshipGroupTitle" class="m-auto w-[calc(100%_-_2rem)] max-w-3xl overflow-hidden rounded-2xl border bg-white p-0 shadow-xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+    <div class="flex items-center justify-between gap-4 border-b px-5 py-4 dark:border-slate-700">
+        <h2 id="scholarshipGroupTitle" class="text-xl font-black"></h2>
+        <form method="dialog"><button type="submit" class="rounded-xl border px-4 py-2 text-sm font-semibold dark:border-slate-700">Close</button></form>
+    </div>
+    <div id="scholarshipGroupItems" class="max-h-[65dvh] space-y-3 overflow-y-auto p-5"></div>
+</dialog>
 <nav id="scholarshipLibraryPagination" aria-label="Scholarship library pages" class="table-pagination mt-4" hidden></nav>
 </section>

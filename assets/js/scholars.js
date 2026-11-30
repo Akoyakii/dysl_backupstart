@@ -337,8 +337,49 @@ function showViewHistoryPeriod(student, history, period, current, order) {
     const assessment = document.getElementById("viewPaymentAssessment");
     assessment.innerHTML = paymentAssessment(rows.find(row => row.paymentAssessment)?.paymentAssessment || [], period);
     const form = assessment.querySelector("form");
-    if (form) form.addEventListener("submit", event => savePaymentAssessment(event, student.id, period));
+    if (form) {
+        form.addEventListener("submit", event => savePaymentAssessment(event, student.id, period));
+        form.querySelector("[data-load-assessment-reference]")?.addEventListener("click", event => {
+            form.querySelector("textarea").value = paymentAssessmentReference;
+            event.currentTarget.hidden = true;
+            form.querySelector('[role="status"]').textContent = "Reference loaded with payments marked in full. Review before saving.";
+        });
+    }
 }
+
+const paymentAssessmentReference = [
+    "Miscellaneous\tATHLETIC FEE\t\t513.67\t513.67\t0.00",
+    "Miscellaneous\tLIBRARY FEE\t\t621.64\t621.64\t0.00",
+    "Miscellaneous\tMEDICAL/DENTAL\t\t204.15\t204.15\t0.00",
+    "Miscellaneous\tGUIDANCE\t\t243.21\t243.21\t0.00",
+    "Miscellaneous\tSTUDENT SERVICES\t\t118.49\t118.49\t0.00",
+    "Miscellaneous\tPERMIT\t\t32.33\t32.33\t0.00",
+    "Miscellaneous\tTEST PAPER\t\t356.09\t356.09\t0.00",
+    "Miscellaneous\tAUDIO VISUAL\t\t293.77\t293.77\t0.00",
+    "Laboratory Fee\tCOMPUTER LAB FEE\t\t1294.88\t1294.88\t0.00",
+    "LAB-per-hour\tLAB-per-Hour\tLab Session 1\t848.82\t848.82\t0.00",
+    "LAB-per-hour\tLAB-per-Hour\tLab Session 2\t848.82\t848.82\t0.00",
+    "LAB-per-hour\tLAB-per-Hour\tLab Session 3\t848.82\t848.82\t0.00",
+    "LAB-per-hour\tLAB-per-Hour\tLab Session 4\t848.82\t848.82\t0.00",
+    "Other Fees\tAUTOMATION FEE\t\t851.25\t851.25\t0.00",
+    "Other Fees\tBULPRISA\t\t64.63\t64.63\t0.00",
+    "Other Fees\tCULTURAL FEE\t\t66.88\t66.88\t0.00",
+    "Other Fees\tBREAKAGE/LOSSES\t\t274.36\t274.36\t0.00",
+    "Other Fees\tENERGY FEE\t\t1424.37\t1424.37\t0.00",
+    "Other Fees\tSTUDENT COUNCIL FEE\t\t161.86\t161.86\t0.00",
+    "Other Fees\tPUBLICATION\t\t161.86\t161.86\t0.00",
+    "Other Fees\tREGISTRATION FEE\t\t414.45\t414.45\t0.00",
+    "Other Fees\tLMS FEE\t\t1428.61\t1428.61\t0.00",
+    "Other Fees\tPRISAA\t\t121.61\t121.61\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 1\t1695.39\t1695.39\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 2\t1695.39\t1695.39\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 3\t1695.39\t1695.39\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 4\t1695.39\t1695.39\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 5\t1695.39\t1695.39\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 6\t1695.39\t1695.39\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 7\t565.13\t565.13\t0.00",
+    "Tuition\tTUITION FEE\tInstallment 8\t1695.39\t1695.39\t0.00",
+].join("\n");
 
 function paymentAssessment(lines, period) {
     const money = cents => new Intl.NumberFormat("en-PH", {style: "currency", currency: "PHP"}).format(cents / 100);
@@ -362,14 +403,14 @@ function paymentAssessment(lines, period) {
         ${period && document.getElementById("viewPaymentAssessment").dataset.canEdit === "1" ? `<details><summary class="cursor-pointer font-semibold">Edit payment assessment</summary>
         <form class="mt-2 space-y-2"><label class="block text-xs">Paste the assessment worksheet, including its category headings, or edit the saved rows below.
         <textarea required rows="6" class="mt-2 w-full rounded-lg border p-2 dark:bg-slate-900">${escapeHtml(source)}</textarea></label>
-        <button class="rounded-lg bg-dyci-blue px-3 py-2 font-bold text-white">Save payment assessment</button><p role="status"></p></form></details>` : ""}
+        ${!lines.length ? '<button type="button" data-load-assessment-reference class="mr-2 rounded-lg border px-3 py-2 font-semibold">Load reference assessment</button>' : ""}<button type="submit" class="rounded-lg bg-dyci-blue px-3 py-2 font-bold text-white">Save payment assessment</button><p role="status"></p></form></details>` : ""}
     </section>`;
 }
 
 async function savePaymentAssessment(event, id, period) {
     event.preventDefault();
     const form = event.currentTarget;
-    const button = form.querySelector("button");
+    const button = form.querySelector('button[type="submit"]');
     const status = form.querySelector('[role="status"]');
     button.disabled = true;
     try {

@@ -1,4 +1,8 @@
 let scholarshipViewMode = "tile";
+const scholarshipViewStorageKey = "scholarhub_library_view";
+try {
+    if (localStorage.getItem(scholarshipViewStorageKey) === "list") scholarshipViewMode = "list";
+} catch {}
 const scholarshipCoverageGroups = {
     "Tuition": ["Tuition"],
     "Laboratory": ["Lab Fees", "Lab per Unit"],
@@ -60,7 +64,13 @@ function scholarshipLibraryDetails(item) {
 }
 
 function setScholarshipView(mode) {
+    if (mode !== "tile" && mode !== "list") return;
     scholarshipViewMode = mode;
+    try { localStorage.setItem(scholarshipViewStorageKey, mode); } catch {}
+    renderScholarships();
+}
+
+function syncScholarshipViewButtons(mode) {
     document.getElementById("scholarshipViewTile").setAttribute("aria-checked", String(mode === "tile"));
     document.getElementById("scholarshipViewList").setAttribute("aria-checked", String(mode === "list"));
     const tileBtn = document.getElementById("scholarshipViewTile");
@@ -72,10 +82,10 @@ function setScholarshipView(mode) {
         listBtn.classList.add("bg-dyci-blue", "text-white"); listBtn.classList.remove("text-slate-600");
         tileBtn.classList.remove("bg-dyci-blue", "text-white"); tileBtn.classList.add("text-slate-600");
     }
-    renderScholarships();
 }
 
 function renderScholarships(){
+    syncScholarshipViewButtons(scholarshipViewMode);
     const q = (document.getElementById("scholarshipSearch")?.value || "").toLowerCase().trim();
     const categories = [...new Set(window.scholarshipCatalog.map(scholarshipLibraryGroup))].sort((a, b) => a.localeCompare(b));
     const categorySelect = document.getElementById("newScholarshipCategory");
@@ -120,12 +130,6 @@ function renderScholarships(){
     const pagination = document.getElementById("scholarshipLibraryPagination");
     if (pagination && scholarshipViewMode === "tile") pagination.hidden = true;
     
-    // Initialize view mode buttons on first render
-    if (!document.getElementById("scholarshipViewTile").classList.contains("bg-dyci-blue") &&
-        !document.getElementById("scholarshipViewList").classList.contains("bg-dyci-blue")) {
-        setScholarshipView(scholarshipViewMode);
-        return;
-    }
     
     const canEdit = Boolean(document.getElementById("addScholarshipPanel"));
     const container = document.getElementById("scholarshipCards");
@@ -215,9 +219,8 @@ function editScholarshipType(name) {
     const fields = form.elements;
     form.dataset.editName = type[0];
     const details = scholarshipLibraryDetails(type);
-    fields.namedItem("name").value = details.name;
+    fields.namedItem("display_name").value = details.name;
     fields.namedItem("group_code").value = scholarshipLibraryGroup(type);
-    fields.namedItem("name").readOnly = false;
     fields.namedItem("description").value = details.description;
     fields.namedItem("code").value = type[7] || scholarshipCode(type[0]) || type[1];
     fields.namedItem("category").value = type[1];
@@ -234,13 +237,17 @@ function editScholarshipType(name) {
     }
     const benefit = scholarshipBenefitParts(type[4]);
     fields.namedItem("benefitType").value = benefit.type;
-    document.getElementById("scholarshipPercentageValue").value = benefit.type === "percentage" ? benefit.value : "";
+    const percentage = document.getElementById("scholarshipPercentageValue");
+    if (benefit.type === "percentage" && !Array.from(percentage.options).some(option => option.value === benefit.value)) {
+        percentage.add(new Option(`${benefit.value}%`, benefit.value));
+    }
+    percentage.value = benefit.type === "percentage" ? benefit.value : "";
     document.getElementById("scholarshipAmountValue").value = benefit.type === "amount" ? benefit.value : "";
     form.querySelector('[type="submit"]').textContent = "Save changes";
     document.getElementById("cancelScholarshipEdit").hidden = false;
     dialog.showModal();
     document.getElementById("editScholarshipHeading").textContent = "Edit scholarship type";
-    fields.namedItem("category").focus();
+    fields.namedItem("group_code").focus();
     updateScholarshipBenefitInput();
 }
 
@@ -251,7 +258,6 @@ function resetScholarshipType() {
     form.reset();
     form.querySelectorAll('[data-saved-coverage]').forEach(option => option.remove());
     delete form.dataset.editName;
-    form.elements.namedItem("name").readOnly = false;
     form.querySelector('[type="submit"]').textContent = "Save scholarship type";
     document.getElementById("cancelScholarshipEdit").hidden = true;
     const errorBox = document.getElementById("scholarshipTypeError");
@@ -270,14 +276,12 @@ async function submitScholarshipType(event) {
     const editName = form.dataset.editName;
     const formData = new FormData(form);
     const type = Object.fromEntries(formData);
-    const displayName = String(type.name || "").trim();
     const coverage = [...form.querySelectorAll('input[name="coverage[]"]:checked')].map(input => input.value).join(", ");
     const benefitValue = String(type.benefitValue || "").trim();
     const code = String(type.code || "").trim();
     const group = String(type.group_code || "").trim();
     const matchingCatalog = (window.scholarshipCatalog || []).find(item => scholarshipLibraryGroup(item).toLowerCase() === group.toLowerCase());
     type.category = editName ? type.category : matchingCatalog?.[1] || group.toUpperCase();
-    type.display_name = displayName;
     type.name = editName || code;
     type.coverage = coverage;
     type.benefit = type.benefitType === "percentage" ? `${benefitValue.replace(/%$/, "")}%` : benefitValue;

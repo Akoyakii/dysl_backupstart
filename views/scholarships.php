@@ -15,7 +15,7 @@
             <input name="group_code" required maxlength="64" placeholder="e.g. DISSF" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
         </label>
         <label class="text-sm font-semibold sm:col-span-2">Scholarship name
-            <input name="name" required maxlength="255" placeholder="Full program name" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+            <input name="display_name" required maxlength="255" placeholder="Full program name" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
         </label>
         <label class="text-sm font-semibold sm:col-span-2">Description
             <textarea name="description" required maxlength="1000" rows="2" placeholder="What this scholarship provides and who it is for" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800"></textarea>

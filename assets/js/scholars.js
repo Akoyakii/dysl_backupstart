@@ -356,6 +356,47 @@ function closeViewModal() {
     modal.classList.remove("flex");
 }
 
+function renderRenewalStudentMatches() {
+    const search = document.getElementById("renewalStudentSearch");
+    const output = document.getElementById("renewalStudentMatches");
+    if (!search || !output) return;
+    const query = search.value.trim().toLowerCase();
+    output.replaceChildren();
+    if (query.length < 2) return;
+    const idQuery = /^\d{1,4}(?:[\s-]*[\dx*]*)?$/i.test(query);
+    const idPrefix = query.replace(/[\s-]/g, "").replace(/[x*]+$/i, "");
+    const normalizeName = name => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const words = normalizeName(query).split(/[\s,]+/).filter(Boolean);
+    if (!idQuery && !words.length) return;
+    const matches = scholars.filter(student => idQuery
+        ? String(student.id).replace(/-/g, "").startsWith(idPrefix)
+        : words.every(word => normalizeName(student.name).includes(word)));
+    const selected = new Set(search.form.elements.namedItem("students").value.split(/\r?\n/).map(id => id.trim()));
+    const summary = document.createElement("p");
+    summary.className = "text-xs text-slate-500";
+    summary.textContent = matches.length > 25 ? `Showing 25 of ${matches.length} matches. Type more to narrow the search.`
+        : matches.length ? `${matches.length} matching student(s)` : "No matching students.";
+    output.append(summary);
+    for (const student of matches.slice(0, 25)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "block w-full rounded-lg border px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800";
+        button.dataset.click = "addRenewalStudent";
+        button.dataset.studentId = student.id;
+        button.disabled = selected.has(student.id) || !/^\d{4}-\d{5}$/.test(student.id);
+        button.textContent = `${student.id} · ${displayScholarName(student.name)}${selected.has(student.id) ? " · Added" : button.disabled ? " · Unsupported ID format" : ""}`;
+        output.append(button);
+    }
+}
+
+function addRenewalStudent(button) {
+    const ids = button.form.elements.namedItem("students");
+    const selected = ids.value.split(/\r?\n/).map(id => id.trim()).filter(Boolean);
+    if (!selected.includes(button.dataset.studentId)) ids.value = [...selected, button.dataset.studentId].join("\n");
+    renderRenewalStudentMatches();
+    document.getElementById("renewalStudentSearch").focus();
+}
+
 async function submitEnrollmentRenewals(event) {
     event.preventDefault();
     const form = event.target;
@@ -363,11 +404,9 @@ async function submitEnrollmentRenewals(event) {
     if (button.disabled) return;
     const data = new FormData(form);
     const studentIds = String(data.get("students") || "").trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const lines = String(data.get("rules") || "").trim().split(/\r?\n/).filter(line => line.trim());
-    const entries = lines.map(line => line.split("=>").map(name => name.trim()));
-    if (entries.some(parts => parts.length !== 2 || !parts[0] || !parts[1]) ||
-        new Set(entries.map(parts => parts[0])).size !== entries.length) {
-        showToast("Enter one unique Previous scholarship => New scholarship rule per line.");
+    const file = data.get("roster");
+    if (file?.name && (studentIds.length || file.size > 256000 || !/\.(csv|json)$/i.test(file.name))) {
+        showToast("Choose one CSV or JSON roster under 250 KB and leave the manual ID field empty.");
         return;
     }
     const output = document.getElementById("enrollmentRenewalResult");
@@ -376,11 +415,12 @@ async function submitEnrollmentRenewals(event) {
     try {
         const records = await requestRecords({
             action: "renew-enrolled", year: data.get("year"), semester: data.get("semester"),
-            studentIds, rules: Object.fromEntries(entries), verified: data.has("verified")
+            studentIds, verified: data.has("verified"),
+            ...(file?.name ? {roster: await file.text(), rosterFormat: file.name.split(".").pop().toLowerCase()} : {})
         });
         const result = records.renewalSummary;
         const summary = document.createElement("p");
-        summary.textContent = `${result.created} assignments created · ${result.alreadyPresent} students already have a term record · ${result.review.length} need review`;
+        summary.textContent = `${result.regular} Regular enrollments confirmed · ${result.created} assignments created · ${result.alreadyPresent} already have a term record · ${result.review.length} need review`;
         const list = document.createElement("ul");
         list.className = "mt-2 max-h-48 list-disc overflow-auto pl-5";
         for (const message of result.review) {

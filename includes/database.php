@@ -755,6 +755,48 @@ function readRenewals(PDO $db): array
     }
 }
 
+function regularRosterIds(string $text, string $format, string $year, string $term): array
+{
+    if (strlen($text) > 256000) throw new InvalidArgumentException('The enrollment export is too large.');
+    $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
+    $fields = ['student_id', 'school_year', 'semester', 'enrollment_status'];
+    if ($format === 'json') {
+        $rows = json_decode($text, true, 32, JSON_THROW_ON_ERROR);
+        if (!is_array($rows) || !array_is_list($rows)) throw new InvalidArgumentException('Use a JSON array of enrollment records.');
+    } elseif ($format === 'csv') {
+        $lines = preg_split('/\r\n|\r|\n/', trim($text));
+        $headers = array_map(static fn($value) => strtolower(trim((string) $value)), str_getcsv(array_shift($lines), ',', '"', ''));
+        if (array_diff($fields, $headers) || count($headers) !== count(array_unique($headers))) {
+            throw new InvalidArgumentException('The CSV header must include student_id, school_year, semester, and enrollment_status.');
+        }
+        $rows = [];
+        foreach ($lines as $line) {
+            if (trim($line) === '') continue;
+            $cells = str_getcsv($line, ',', '"', '');
+            if (count($cells) !== count($headers)) throw new InvalidArgumentException('A CSV row does not match its header.');
+            $rows[] = array_combine($headers, $cells);
+        }
+    } else {
+        throw new InvalidArgumentException('Choose a CSV or JSON enrollment export.');
+    }
+    $statuses = [];
+    foreach ($rows as $row) {
+        foreach ($fields as $field) {
+            if (!is_array($row) || !is_string($row[$field] ?? null) || trim($row[$field]) === '') {
+                throw new InvalidArgumentException('Each enrollment row must include all four fields as text.');
+            }
+        }
+        if (canonicalReportYear($row['school_year']) !== $year || trim($row['semester']) !== $term) continue;
+        $id = trim($row['student_id']);
+        $regular = strcasecmp(trim($row['enrollment_status']), 'Regular') === 0;
+        if (isset($statuses[$id]) && $statuses[$id] !== $regular) {
+            throw new InvalidArgumentException('The enrollment export has conflicting statuses for the same student and term.');
+        }
+        $statuses[$id] = $regular;
+    }
+    return array_map('strval', array_keys(array_filter($statuses)));
+}
+
 function renewVerifiedEnrollment(PDO $db, array $request): array
 {
     if (($request['verified'] ?? null) !== true) throw new InvalidArgumentException('Confirm the official enrollment roster before renewing.');
@@ -766,9 +808,15 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         throw new DomainException('The enrollment roster must match the active school year and semester.');
     }
     $ids = $request['studentIds'] ?? null;
-    $rules = $request['rules'] ?? null;
-    if (!is_array($ids) || !$ids || count($ids) > 500 || !is_array($rules) || !$rules || count($rules) > 200) {
-        throw new InvalidArgumentException('Provide 1–500 verified student IDs and at least one renewal rule.');
+    $imported = array_key_exists('roster', $request);
+    if ($imported) {
+        if ($ids || !is_string($request['roster']) || !is_string($request['rosterFormat'] ?? null)) {
+            throw new InvalidArgumentException('Choose one enrollment file or enter student IDs.');
+        }
+        $ids = regularRosterIds($request['roster'], $request['rosterFormat'], $year, $term);
+    }
+    if (!is_array($ids) || !$ids || count($ids) > 500) {
+        throw new InvalidArgumentException('Provide 1–500 verified students for the active term.');
     }
     foreach ($ids as $id) {
         if (!is_string($id) || !preg_match('/\\A[0-9]{4}-[0-9]{5}\\z/', $id)) {
@@ -777,11 +825,6 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
     }
     $catalog = scholarshipCatalog($db);
     $byName = array_column($catalog, null, 0);
-    foreach ($rules as $from => $to) {
-        if (!isset($byName[$from]) || !is_string($to) || !isset($byName[$to]) || !empty($byName[$to][6])) {
-            throw new InvalidArgumentException('Each rule must map an existing scholarship to an active scholarship.');
-        }
-    }
     $previousYear = $term === '1st Semester'
         ? ((int) substr($year, 0, 4) - 1) . "–" . (int) substr($year, 0, 4) : $year;
     $previousTerm = $term === '1st Semester' ? '2nd Semester' : '1st Semester';
@@ -794,10 +837,18 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         (student_id, student_name, course, scholarship, school_year, semester, status, source_year, source_semester, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())');
     $insertHistory = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');
-    $result = ['created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
+    $saveEnrollment = $db->prepare("UPDATE records SET payload = ? WHERE kind = 'scholars' AND student_id = ?");
+    $result = ['regular' => 0, 'created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
     foreach (array_unique($ids) as $id) {
         $student = $students[$id] ?? null;
         if (!$student) { $result['review'][] = "$id: Student record not found."; continue; }
+        if ($imported) {
+            $student['enrollmentStatus'] = 'Regular';
+            $student['verifiedEnrollment'] = ['year' => $year, 'semester' => $term, 'source' => 'Enrollment export',
+                'verifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC'];
+            $saveEnrollment->execute([json_encode($student, JSON_THROW_ON_ERROR), $id]);
+            $result['regular']++;
+        }
         $history = $historyById[$id] ?? [];
         $existing->execute([$id, $year, $term]);
         $hasAssignment = (bool) $existing->fetchColumn();
@@ -816,12 +867,16 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
             foreach ($row['scholarships'] ?? [] as $name) {
                 $oldStatus = $row['awardDetails'][$name]['status'] ?? $row['status'] ??
                     ($currentIsSource && in_array($name, $student['scholarship'] ?? [], true) ? $student['status'] : '');
-                if ($oldStatus !== 'Approved' || !isset($rules[$name])) { $needsReview = true; continue; }
-                $names[$rules[$name]] = true;
+                if ($oldStatus !== 'Approved' || !isset($byName[$name]) || !empty($byName[$name][6]) ||
+                    $settings['externalRequiresApproval'] !== '1' || !scholarshipRequiresApproval([$name], $catalog)) {
+                    $needsReview = true;
+                    continue;
+                }
+                $names[$name] = true;
             }
         }
         if ($needsReview || !$names) {
-            $result['review'][] = "$id: Previous approval or a renewal rule could not be verified.";
+            $result['review'][] = "$id: Verify the previous approval and reassess scholarship eligibility for this term.";
             continue;
         }
         $names = array_keys($names);
@@ -842,7 +897,7 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         insertRecord($insertHistory, 'discountHistory', [
             'id' => $id, 'name' => $student['name'], 'course' => $student['course'], 'year' => $year, 'semester' => $term,
             'scholarships' => $names, 'awardDetails' => $details,
-            'enrollmentVerifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC', 'enrollmentSource' => 'Official roster',
+            'enrollmentVerifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC', 'enrollmentSource' => $imported ? 'Enrollment export' : 'Official roster',
         ]);
     }
     return $result;

@@ -159,9 +159,10 @@ try {
         } elseif ($action === 'renew-enrolled') {
             $renewalSummary = renewVerifiedEnrollment($db, $request);
             writeAuditEvent($db, $account, 'renewal.carried_over', [
-                'Source' => 'Official enrollment roster',
+                'Source' => isset($request['roster']) ? 'Enrollment export' : 'Official enrollment roster',
                 'Target term' => $renewalSummary['targetYear'] . ' · ' . $renewalSummary['targetSemester'],
                 'Created' => $renewalSummary['created'],
+                'Regular enrollments confirmed' => $renewalSummary['regular'],
                 'Already present' => $renewalSummary['alreadyPresent'],
                 'Needs review' => count($renewalSummary['review']),
             ]);

@@ -56,6 +56,7 @@ function bindRecordControls() {
             openScholarshipUsage: (_event, button) => openScholarshipUsage(button.dataset.scholarshipName),
             openScholarFilters,
             openScholarshipRenewals,
+            addRenewalStudent: (_event, button) => addRenewalStudent(button),
             resetScholarFilters,
             openAuditDetails: (_event, button) => openAuditDetails(Number(button.dataset.auditIndex), button.dataset.auditLabel),
             exportScholarshipUsage,
@@ -82,6 +83,7 @@ function bindRecordControls() {
             renderRenewalQueue,
         },
         input: {
+            renderRenewalStudentMatches,
             renderActivity, renderScholars, renderScholarshipPicker, renderScholarships,
             renderScholarshipUsageRoster,
             renderScholarshipUsageDetails: () => renderScholarshipUsageDetails(),
@@ -445,6 +447,7 @@ function renderAll(){
     renderActivity();
     renderReports();
     renderRenewalQueue();
+    renderRenewalStudentMatches();
     document.getElementById("statScholars").textContent = scholars.length;
     document.getElementById("dashboardScholarshipCount").textContent = window.scholarshipCatalog?.length || 0;
     renderDashboardMetrics();

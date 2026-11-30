@@ -311,7 +311,7 @@ function validateScholarshipStatus(array $names, string $status, array $catalog)
 function saveScholarshipType(PDO $db, array $type, bool $editing = false): ?array
 {
     $values = [];
-    foreach (['name' => 120, 'code' => 64, 'category' => 80, 'description' => 1000, 'coverage' => 255, 'benefit' => 100] as $field => $limit) {
+    foreach (['name' => 120, 'code' => 64, 'category' => 80, 'description' => 1000, 'coverage' => 255, 'benefit' => 100, 'group_code' => 64, 'display_name' => 255] as $field => $limit) {
         $value = is_string($type[$field] ?? null) ? trim($type[$field]) : '';
         if (!preg_match('/\A[^\x00-\x1F\x7F]{1,' . $limit . '}\z/u', $value) ||
             ($field === 'name' && strlen($value) > 255)) {
@@ -332,13 +332,14 @@ function saveScholarshipType(PDO $db, array $type, bool $editing = false): ?arra
     }
     if ($editing) {
         $before = ['Code' => $original[7] ?? preg_replace('/\s+.*$/', '', $original[0]), 'Category' => $original[1], 'Description' => $original[2], 'Coverage' => $original[3], 'Benefit' => $original[4]];
-        $after = ['Code' => $values['code'], 'Category' => $values['category'], 'Description' => $values['description'], 'Coverage' => $values['coverage'], 'Benefit' => $values['benefit']];
+        $before += ['Group code' => $original[8] ?? '', 'Display name' => $original[9] ?? ''];
+        $after = ['Code' => $values['code'], 'Category' => $values['category'], 'Description' => $values['description'], 'Coverage' => $values['coverage'], 'Benefit' => $values['benefit'], 'Group code' => $values['group_code'], 'Display name' => $values['display_name']];
         if ($before === $after) return null;
-        $save = $db->prepare('UPDATE scholarship_types SET name = ?, code = ?, category = ?, description = ?, coverage = ?, benefit = ? WHERE name = ?');
-        $save->execute([$values['name'], $values['code'], $values['category'], $values['description'], $values['coverage'], $values['benefit'], $originalName]);
+        $save = $db->prepare('UPDATE scholarship_types SET name = ?, code = ?, category = ?, description = ?, coverage = ?, benefit = ?, group_code = ?, display_name = ? WHERE name = ?');
+        $save->execute([...array_values($values), $originalName]);
         return ['Scholarship' => $values['name'], 'before' => $before, 'after' => $after];
     }
-    $save = $db->prepare('INSERT INTO scholarship_types (name, code, category, description, coverage, benefit) VALUES (?, ?, ?, ?, ?, ?)');
+    $save = $db->prepare('INSERT INTO scholarship_types (name, code, category, description, coverage, benefit, group_code, display_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     $save->execute(array_values($values));
     return $values;
 }

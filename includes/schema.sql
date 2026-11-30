@@ -71,8 +71,10 @@ CREATE TABLE IF NOT EXISTS signup_verifications (
 
 CREATE TABLE IF NOT EXISTS scholarship_types (
     name VARCHAR(120) NOT NULL PRIMARY KEY,
+    group_code VARCHAR(64) NOT NULL DEFAULT '',
     code VARCHAR(64) NOT NULL DEFAULT '',
     category VARCHAR(80) NOT NULL,
+    display_name VARCHAR(255) NOT NULL DEFAULT '',
     description TEXT NULL,
     coverage VARCHAR(255) NOT NULL,
     benefit VARCHAR(100) NOT NULL,

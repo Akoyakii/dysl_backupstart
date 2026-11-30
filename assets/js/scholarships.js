@@ -214,13 +214,24 @@ function editScholarshipType(name) {
     };
     const fields = form.elements;
     form.dataset.editName = type[0];
-    fields.namedItem("name").value = type[0].replace(new RegExp(`^${scholarshipCode(type[0])}\\s*`, "i"), "");
+    const details = scholarshipLibraryDetails(type);
+    fields.namedItem("name").value = details.name;
+    fields.namedItem("group_code").value = scholarshipLibraryGroup(type);
     fields.namedItem("name").readOnly = false;
-    fields.namedItem("description").value = type[2] || "";
+    fields.namedItem("description").value = details.description;
     fields.namedItem("code").value = type[7] || scholarshipCode(type[0]) || type[1];
     fields.namedItem("category").value = type[1];
     const coverage = String(type[3] || "").split(/\s*[·,+]\s*|\s*,\s*/).map(value => value.trim()).filter(Boolean);
-    form.querySelectorAll('input[name="coverage[]"]').forEach(input => { input.checked = coverage.some(value => value.toLowerCase() === input.value.toLowerCase()); });
+    form.querySelectorAll('[data-saved-coverage]').forEach(option => option.remove());
+    const coverageInputs = [...form.querySelectorAll('input[name="coverage[]"]')];
+    const matchesCoverage = (input, value) => input.value.toLowerCase() === value.toLowerCase();
+    coverageInputs.forEach(input => { input.checked = coverage.some(value => matchesCoverage(input, value)); });
+    for (const value of coverage.filter(value => !coverageInputs.some(input => matchesCoverage(input, value)))) {
+        document.getElementById("scholarshipCoverageOptions").insertAdjacentHTML("beforeend",
+            `<label data-saved-coverage class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs dark:border-slate-700">
+                <input type="checkbox" name="coverage[]" value="${escapeHtml(value)}" checked> ${escapeHtml(value)}
+            </label>`);
+    }
     const benefit = scholarshipBenefitParts(type[4]);
     fields.namedItem("benefitType").value = benefit.type;
     document.getElementById("scholarshipPercentageValue").value = benefit.type === "percentage" ? benefit.value : "";
@@ -238,6 +249,7 @@ function resetScholarshipType() {
     const dialog = document.getElementById("editScholarshipDialog");
     const form = document.getElementById("scholarshipTypeForm");
     form.reset();
+    form.querySelectorAll('[data-saved-coverage]').forEach(option => option.remove());
     delete form.dataset.editName;
     form.elements.namedItem("name").readOnly = false;
     form.querySelector('[type="submit"]').textContent = "Save scholarship type";
@@ -261,13 +273,15 @@ async function submitScholarshipType(event) {
     const displayName = String(type.name || "").trim();
     const coverage = [...form.querySelectorAll('input[name="coverage[]"]:checked')].map(input => input.value).join(", ");
     const benefitValue = String(type.benefitValue || "").trim();
-    const code = String(type.code || "").trim().toUpperCase();
-    const matchingCatalog = (window.scholarshipCatalog || []).find(item => scholarshipCode(item[0]) === code);
-    type.category = matchingCatalog?.[1] || code;
-    type.name = (displayName.toUpperCase().startsWith(String(code).toUpperCase() + " ") ? displayName : `${code} ${displayName}`).trim();
+    const code = String(type.code || "").trim();
+    const group = String(type.group_code || "").trim();
+    const matchingCatalog = (window.scholarshipCatalog || []).find(item => scholarshipLibraryGroup(item).toLowerCase() === group.toLowerCase());
+    type.category = editName ? type.category : matchingCatalog?.[1] || group.toUpperCase();
+    type.display_name = displayName;
+    type.name = editName || code;
     type.coverage = coverage;
     type.benefit = type.benefitType === "percentage" ? `${benefitValue.replace(/%$/, "")}%` : benefitValue;
-    delete type.code; delete type.benefitType; delete type.benefitValue; delete type["coverage[]"];
+    delete type.benefitType; delete type.benefitValue; delete type["coverage[]"];
     const errorBox = document.getElementById("scholarshipTypeError");
     errorBox.hidden = true;
     const label = button.textContent;

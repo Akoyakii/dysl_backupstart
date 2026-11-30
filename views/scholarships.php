@@ -8,11 +8,14 @@
 <dialog id="editScholarshipDialog" aria-labelledby="editScholarshipHeading" class="m-auto max-h-[90vh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-2xl border bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/60 sm:p-6 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
     <div class="mb-5 flex items-start justify-between gap-4"><div><h2 id="editScholarshipHeading" class="text-xl font-bold">Add scholarship type</h2><p class="mt-1 text-sm text-slate-500">Define the program, coverage, and benefit.</p></div><button type="button" data-click="resetScholarshipType" class="rounded-lg border px-3 py-1.5 text-sm font-semibold dark:border-slate-700">Close</button></div>
     <form id="scholarshipTypeForm" data-submit="submitScholarshipType" class="mt-4 grid gap-4 sm:grid-cols-2">
-        <label class="text-sm font-semibold">Code / category
+        <label class="text-sm font-semibold">Entry code
             <input id="newScholarshipCategory" name="code" required maxlength="64" placeholder="e.g. TES or DISSF" class="mt-1 block w-full rounded-xl border px-3 py-2 uppercase dark:border-slate-700 dark:bg-slate-800"><input type="hidden" name="category" value="">
         </label>
-        <label class="text-sm font-semibold">Scholarship name
-            <input name="name" required maxlength="120" placeholder="Full program name" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+        <label class="text-sm font-semibold">Group code
+            <input name="group_code" required maxlength="64" placeholder="e.g. DISSF" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+        </label>
+        <label class="text-sm font-semibold sm:col-span-2">Scholarship name
+            <input name="name" required maxlength="255" placeholder="Full program name" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
         </label>
         <label class="text-sm font-semibold sm:col-span-2">Description
             <textarea name="description" required maxlength="1000" rows="2" placeholder="What this scholarship provides and who it is for" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800"></textarea>

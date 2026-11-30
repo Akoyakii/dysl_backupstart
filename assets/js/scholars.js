@@ -188,6 +188,20 @@ function openViewModal(id) {
     document.getElementById("viewUpdated").textContent = formatPhilippineTime(student.updated);
     const studentHistory = discountHistory.filter(record => record.id === student.id);
     renderViewTermTabs(student, studentHistory);
+    const profile = document.getElementById("viewProfilePanel");
+    const assessment = document.getElementById("viewPaymentAssessment");
+    const profileButton = document.getElementById("viewProfileButton");
+    const assessmentButton = document.getElementById("viewAssessmentButton");
+    const showAssessment = show => {
+        profile.classList.toggle("grid", !show);
+        profile.hidden = show;
+        assessment.hidden = !show;
+        profileButton.setAttribute("aria-pressed", String(!show));
+        assessmentButton.setAttribute("aria-pressed", String(show));
+    };
+    profileButton.onclick = () => showAssessment(false);
+    assessmentButton.onclick = () => showAssessment(true);
+    showAssessment(false);
 
     const schContainer = document.getElementById("viewScholarships");
     const names = scholarshipNames(student);
@@ -335,16 +349,17 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         </dl>
     </div>`;
     const assessment = document.getElementById("viewPaymentAssessment");
-    assessment.innerHTML = paymentAssessment(rows.find(row => row.paymentAssessment)?.paymentAssessment || [], period);
+    const tuitionRate = names.reduce((sum, name) => {
+        const item = catalog.get(name);
+        if (scholarshipGroup(item || [name, ""]) === "External" || statusFor(name) !== "Approved") return sum;
+        const snapshot = rows.find(row => row.awardDetails?.[name])?.awardDetails[name];
+        return /\btuition\b/i.test(snapshot?.coverage || item?.[3] || "")
+            ? sum + scholarshipPercentage(snapshot?.benefit || item?.[4]) : sum;
+    }, 0);
+    const saved = rows.find(row => row.paymentAssessment?.length)?.paymentAssessment;
+    assessment.innerHTML = period ? paymentAssessment(saved || referenceAssessmentLines(), period, Math.min(tuitionRate, 100), !saved) : "";
     const form = assessment.querySelector("form");
-    if (form) {
-        form.addEventListener("submit", event => savePaymentAssessment(event, student.id, period));
-        form.querySelector("[data-load-assessment-reference]")?.addEventListener("click", event => {
-            form.querySelector("textarea").value = paymentAssessmentReference;
-            event.currentTarget.hidden = true;
-            form.querySelector('[role="status"]').textContent = "Reference loaded with payments marked in full. Review before saving.";
-        });
-    }
+    if (form) form.addEventListener("submit", event => savePaymentAssessment(event, student.id, period));
 }
 
 const paymentAssessmentReference = [
@@ -381,7 +396,20 @@ const paymentAssessmentReference = [
     "Tuition\tTUITION FEE\tInstallment 8\t1695.39\t1695.39\t0.00",
 ].join("\n");
 
-function paymentAssessment(lines, period) {
+function referenceAssessmentLines() {
+    return paymentAssessmentReference.split("\n").map(row => {
+        const [category, name, note, fee] = row.split("\t");
+        return {category, name, note, fee: Math.round(Number(fee) * 100), paid: 0, adjustment: 0};
+    });
+}
+
+function paymentAssessment(lines, period, tuitionRate, usesReference) {
+    let tuition = 0;
+    lines = lines.map(line => {
+        const previousDiscount = Math.round(tuition * tuitionRate / 100);
+        if (/^tuition(?: fee)?$/i.test(line.category.trim()) || /^tuition fee$/i.test(line.name.trim())) tuition += line.fee;
+        return {...line, adjustment: previousDiscount - Math.round(tuition * tuitionRate / 100)};
+    });
     const money = cents => new Intl.NumberFormat("en-PH", {style: "currency", currency: "PHP"}).format(cents / 100);
     const groups = new Map();
     for (const line of lines) {
@@ -398,12 +426,13 @@ function paymentAssessment(lines, period) {
     const source = lines.map(line => [line.category, line.name, line.note, ...[line.fee, line.paid, line.adjustment].map(value => (value / 100).toFixed(2))].join("\t")).join("\n");
     return `<section class="mt-4 space-y-2 border-t pt-3">
         <h4 class="font-bold">Payment assessment</h4>
+        <p class="text-xs text-slate-600 dark:text-slate-300">Tuition scholarship rate: ${tuitionRate}%. ${usesReference ? "Reference fee schedule. Payments are zero until entered." : ""}</p>
         ${display || '<p class="text-slate-500">No payment assessment recorded for this semester.</p>'}
         ${lines.length ? `<dl class="grid grid-cols-2 gap-2 border-t pt-2 tabular-nums"><dt>Grand total</dt><dd>${money(fee)}</dd><dt>Cumulative payments</dt><dd>${money(paid)}</dd><dt>Adjustments</dt><dd>${money(adjustment)}</dd><dt>Current outstanding</dt><dd>${money(fee + adjustment - paid)}</dd></dl>` : ""}
         ${period && document.getElementById("viewPaymentAssessment").dataset.canEdit === "1" ? `<details><summary class="cursor-pointer font-semibold">Edit payment assessment</summary>
-        <form class="mt-2 space-y-2"><label class="block text-xs">Paste the assessment worksheet, including its category headings, or edit the saved rows below.
+        <form class="mt-2 space-y-2"><label class="block text-xs">Paste the assessment worksheet, including its category headings, or edit the fee and payment amounts below. Scholarship adjustments are calculated automatically.
         <textarea required rows="6" class="mt-2 w-full rounded-lg border p-2 dark:bg-slate-900">${escapeHtml(source)}</textarea></label>
-        ${!lines.length ? '<button type="button" data-load-assessment-reference class="mr-2 rounded-lg border px-3 py-2 font-semibold">Load reference assessment</button>' : ""}<button type="submit" class="rounded-lg bg-dyci-blue px-3 py-2 font-bold text-white">Save payment assessment</button><p role="status"></p></form></details>` : ""}
+        <button type="submit" class="rounded-lg bg-dyci-blue px-3 py-2 font-bold text-white">Save payment assessment</button><p role="status"></p></form></details>` : ""}
     </section>`;
 }
 
@@ -421,6 +450,7 @@ async function savePaymentAssessment(event, id, period) {
             history.value = JSON.stringify([period.year, period.term]);
             history.onchange();
         }
+        document.getElementById("viewAssessmentButton").click();
         showToast("Payment assessment saved.");
     } catch (error) {
         status.textContent = error.message;

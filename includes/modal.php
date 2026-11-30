@@ -127,14 +127,18 @@
                     <select id="viewHistoryPeriod" class="mt-1.5 block min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800"></select>
                 </label>
             </div>
-            <div class="mt-4 grid overflow-hidden border border-slate-100 dark:border-slate-800 sm:grid-cols-[1.12fr_.88fr]">
+            <div class="mt-4 flex gap-2" role="group" aria-label="Scholar details view">
+                <button type="button" id="viewProfileButton" aria-pressed="true" aria-controls="viewProfilePanel" class="rounded-lg border px-4 py-2 text-sm font-semibold aria-pressed:bg-dyci-blue aria-pressed:text-white">Profile</button>
+                <button type="button" id="viewAssessmentButton" aria-pressed="false" aria-controls="viewPaymentAssessment" class="rounded-lg border px-4 py-2 text-sm font-semibold aria-pressed:bg-dyci-blue aria-pressed:text-white">Assessment</button>
+            </div>
+            <div id="viewProfilePanel" class="mt-4 grid min-w-0 overflow-hidden border border-slate-100 dark:border-slate-800 sm:grid-cols-[1.12fr_.88fr]">
                 <div class="space-y-4 border-b p-4 sm:border-b-0 sm:border-r sm:p-5">
                     <h3 class="text-lg font-black" id="viewName"></h3>
                     <div class="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2"><div><span class="text-slate-500">First Name:</span><div id="viewFirstName" class="font-bold"></div></div><div><span class="text-slate-500">Middle Name:</span><div id="viewMiddleName" class="font-bold"></div></div><div><span class="text-slate-500">Last Name:</span><div id="viewLastName" class="font-bold"></div></div><div><span class="text-slate-500">School ID:</span><div id="viewId" class="font-bold"></div></div><div><span class="text-slate-500">Email:</span><div id="viewEmail" class="break-words font-bold"></div></div><div><span class="text-slate-500">Phone Number:</span><div id="viewPhone" class="break-words font-bold"></div></div><div class="sm:col-span-2"><span class="text-slate-500">Address:</span><div id="viewAddress" class="break-words font-bold"></div></div><div class="sm:col-span-2"><span class="text-slate-500">Course / Year:</span><div id="viewCourse" class="font-bold"></div></div><div><span class="text-slate-500">Enrollment status:</span><div><span id="viewEnrollmentStatus" class="font-bold"></span></div></div><div><span class="text-slate-500">Last updated:</span><div id="viewUpdated" class="font-bold"></div></div></div>
                 </div>
                 <div class="bg-slate-50/50 p-5 dark:bg-slate-800/20 sm:p-6"><div id="viewTermDetails" class="h-full space-y-3"></div></div>
             </div>
-            <div id="viewPaymentAssessment" data-can-edit="<?= $canManageRecords ? '1' : '0' ?>"></div>
+            <div id="viewPaymentAssessment" hidden data-can-edit="<?= $canManageRecords ? '1' : '0' ?>"></div>
         </div>
     </div>
 </div>

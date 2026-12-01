@@ -130,7 +130,12 @@ function renderScholarships(){
         });
     }
     const percentageSelect = document.getElementById("scholarshipPercentageValue");
-    if (percentageSelect && !percentageSelect.childElementCount) percentageSelect.innerHTML = `<option value="">Select percentage</option>` + [10,20,25,30,40,50,60,75,100].map(value => `<option value="${value}">${value}%</option>`).join("");
+    if (percentageSelect && !percentageSelect.childElementCount) {
+        percentageSelect.add(new Option("Select percentage", ""));
+        for (let rate = 5; rate <= 100; rate += 5) {
+            percentageSelect.add(new Option(rate + "%", String(rate)));
+        }
+    }
     const filter = updateSelectOptions("scholarshipLibraryFilter", "All categories", categories);
     
     const results = window.scholarshipCatalog.filter(s => 

@@ -408,11 +408,12 @@ function paymentAssessment(lines, discounts, usesReference) {
     const display = [...groups].map(([category, items]) => {
         const [original, payments, change] = totals(items);
         const cells = values => values.map(value => `<td class="whitespace-nowrap px-3 py-2 text-right">${money(value)}</td>`).join("");
-        return `<details class="rounded-xl border bg-white dark:border-slate-700 dark:bg-slate-900">
-            <summary class="cursor-pointer rounded-xl px-4 py-3 focus-visible:outline-offset-2">
-                <span class="font-semibold">${escapeHtml(category)}</span>
-                <span class="ml-1 text-xs text-slate-500">(${items.length})</span>
-                <span class="float-right font-semibold tabular-nums">${money(original + change - payments)}</span>
+        return `<details class="group border-t dark:border-slate-700">
+            <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50 focus-visible:outline-offset-[-3px] dark:hover:bg-slate-800 sm:px-5">
+                <span class="min-w-0 flex-1"><strong class="block text-sm">${escapeHtml(category)}</strong>
+                    <small class="text-slate-600 dark:text-slate-300">${items.length} fee ${items.length === 1 ? "entry" : "entries"}</small></span>
+                <span class="text-sm font-bold tabular-nums">${money(original + change - payments)}</span>
+                <span aria-hidden="true" class="mr-1 h-2 w-2 rotate-45 border-b-2 border-r-2 text-slate-500 group-open:rotate-[225deg]"></span>
             </summary>
             <div class="overflow-x-auto border-t dark:border-slate-700"><table aria-label="${escapeHtml(category)} fee breakdown" class="w-full text-sm tabular-nums">
                 <thead class="bg-slate-50 dark:bg-slate-800"><tr>${headers.map((label, index) => `<th scope="col" class="px-3 py-2 ${index ? "text-right" : "text-left"}">${label}</th>`).join("")}</tr></thead>
@@ -422,14 +423,18 @@ function paymentAssessment(lines, discounts, usesReference) {
         </details>`;
     }).join("");
     return `<section class="mt-4 space-y-4">
-        <div class="rounded-xl border p-4 dark:border-slate-700">
-            <h4 class="text-sm font-semibold">${usesReference ? "Estimated balance" : "Outstanding balance"}</h4>
-            <p class="mt-1 text-3xl font-bold tabular-nums">${money(balance)}</p>
-            ${usesReference ? '<p class="mt-1 text-sm">Based on the reference fee schedule. No payments recorded for this semester.</p>' : ""}
-            <dl class="mt-4 grid gap-3 border-t pt-3 sm:grid-cols-3 dark:border-slate-700">${summary.map(([label, amount]) => `<div class="flex justify-between gap-2 sm:block"><dt class="text-sm">${label}</dt><dd class="font-semibold tabular-nums">${money(amount)}</dd></div>`).join("")}</dl>
+        <div class="grid overflow-hidden rounded-2xl border bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900 md:grid-cols-[1fr_1.6fr]">
+            <div class="bg-slate-50 p-5 dark:bg-slate-800">
+                <h4 class="text-sm font-semibold">${usesReference ? "Estimated balance" : "Outstanding balance"}</h4>
+                <p class="mt-1 text-3xl font-bold tracking-tight text-dyci-blue tabular-nums dark:text-white">${money(balance)}</p>
+                ${usesReference ? '<p class="mt-2 text-xs text-slate-600 dark:text-slate-300">Reference fee schedule · No payments recorded for this semester.</p>' : ""}
+            </div>
+            <dl class="grid content-center gap-3 p-5 sm:grid-cols-3 md:gap-4">${summary.map(([label, amount]) => `<div class="flex items-baseline justify-between gap-2 sm:block"><dt class="text-sm text-slate-600 dark:text-slate-300">${label}</dt><dd class="font-bold tabular-nums sm:mt-1">${money(amount)}</dd></div>`).join("")}</dl>
         </div>
-        <h5 class="font-bold">Balance by fee category</h5>
-        <div class="space-y-2">${display}</div>
+        <div class="overflow-hidden rounded-2xl border bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <h5 class="px-4 py-4 font-bold sm:px-5">Balance by fee category</h5>
+            ${display}
+        </div>
     </section>`;
 }
 

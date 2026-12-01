@@ -108,26 +108,23 @@ function renderScholarships(){
             const defaults = Object.hasOwn(scholarshipCoverageGroups, group) ? scholarshipCoverageGroups[group] : [];
             const values = [...new Set([...defaults, ...customFees.filter(fee => fee.group === group).map(fee => fee.name)])];
             if (!values.length) return `<div class="rounded-lg border px-3 py-2 text-xs dark:border-slate-700"><b>${escapeHtml(group)}</b><p class="text-slate-500">No fees added</p></div>`;
-            if (values.length === 1 && values[0] === group) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}"> <span>${escapeHtml(group)}</span></label>`;
+            if (values.length === 1 && values[0] === group) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}" data-coverage-group> <span>${escapeHtml(group)}</span></label>`;
             return `<details class="rounded-lg border dark:border-slate-700">
                 <summary class="cursor-pointer px-3 py-2 text-xs font-semibold">${escapeHtml(group)}</summary>
                 <div class="grid gap-2 border-t p-3 dark:border-slate-700">
-                    <button type="button" data-select-coverage aria-label="Select all ${escapeHtml(group)} fees"
-                        class="justify-self-start rounded-lg border px-2 py-1 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Select all</button>
-                    ${values.map(value => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="coverage[]" value="${escapeHtml(value)}"> <span>${escapeHtml(value)}</span></label>`).join("")}
+                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" name="coverage[]" value="${escapeHtml(group)}" data-coverage-group> All ${escapeHtml(group)} fees</label>
+                    ${values.filter(value => value !== group).map(value => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="coverage[]" value="${escapeHtml(value)}"> <span>${escapeHtml(value)}</span></label>`).join("")}
                 </div>
             </details>`;
         }).join("");
         const inputs = [...coverageBox.querySelectorAll('input')];
         inputs.forEach(input => { input.checked = selected.has(input.value); });
         coverageBox.append(...saved.filter(label => !inputs.some(input => input.value === label.querySelector('input').value)));
-        coverageBox.querySelectorAll("[data-select-coverage]").forEach(button => {
-            button.addEventListener("click", () => {
-                for (const checkbox of button.closest("details").querySelectorAll('input[name="coverage[]"]')) {
-                    checkbox.checked = true;
-                }
-            });
-        });
+        document.getElementById("selectAllScholarshipCoverage").onclick = () => {
+            for (const checkbox of coverageBox.querySelectorAll('input[name="coverage[]"]')) {
+                if (!checkbox.closest("[data-saved-coverage]")) checkbox.checked = checkbox.hasAttribute("data-coverage-group");
+            }
+        };
     }
     const percentageSelect = document.getElementById("scholarshipPercentageValue");
     if (percentageSelect && !percentageSelect.childElementCount) {
@@ -312,7 +309,10 @@ async function submitScholarshipType(event) {
     const editName = form.dataset.editName;
     const formData = new FormData(form);
     const type = Object.fromEntries(formData);
-    const coverage = [...form.querySelectorAll('input[name="coverage[]"]:checked')].map(input => input.value).join(", ");
+    const coverage = [...form.querySelectorAll('input[name="coverage[]"]:checked')]
+        .filter(input => input.hasAttribute("data-coverage-group") ||
+            !input.closest("details")?.querySelector("[data-coverage-group]:checked"))
+        .map(input => input.value).join(", ");
     const benefitValue = String(type.benefitValue || "").trim();
     const code = String(type.code || "").trim();
     const group = String(type.group_code || "").trim();

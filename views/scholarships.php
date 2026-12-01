@@ -20,7 +20,7 @@
         <label class="text-sm font-semibold sm:col-span-2">Description
             <textarea name="description" required maxlength="1000" rows="2" placeholder="What this scholarship provides and who it is for" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800"></textarea>
         </label>
-        <fieldset class="sm:col-span-2"><legend class="text-sm font-semibold">Coverage</legend><div id="scholarshipCoverageOptions" class="mt-2 grid gap-2 sm:grid-cols-3"></div></fieldset>
+        <fieldset class="sm:col-span-2"><legend class="text-sm font-semibold">Coverage</legend><button type="button" id="selectAllScholarshipCoverage" class="mt-2 rounded-lg border px-3 py-1.5 text-xs font-semibold">Select all coverage</button><div id="scholarshipCoverageOptions" class="mt-2 grid gap-2 sm:grid-cols-3"></div></fieldset>
         <label class="text-sm font-semibold">Benefit type
             <select name="benefitType" data-change="updateScholarshipBenefitInput" required class="mt-1 block w-full rounded-xl border px-3 py-2 dark:border-slate-700 dark:bg-slate-800"><option value="percentage">Percentage</option><option value="amount">Fixed amount</option></select>
         </label>

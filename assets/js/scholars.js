@@ -101,6 +101,10 @@ function renderScholars(){
         return order === "desc" ? -result : result;
     });
     
+    const exportButton = document.getElementById("exportStudentRecords");
+    exportButton.disabled = !matches.length;
+    exportButton.onclick = () => exportStudentRecords(matches, historyById);
+
     const canEdit = Boolean(document.getElementById("scholarForm"));
     const page = tablePage("scholarPagination", matches, [query, status, semester, year, department, selectedScholarship, sort, order], renderScholars);
     const count = document.getElementById("scholarMatchCount");
@@ -349,16 +353,62 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         </dl>
     </div>`;
     const assessment = document.getElementById("viewPaymentAssessment");
-    const discounts = names.flatMap(name => {
+    const discounts = assessmentDiscounts(names, rows, catalog);
+    const saved = rows.find(row => row.paymentAssessment?.length)?.paymentAssessment;
+    assessment.innerHTML = period ? paymentAssessment(saved || window.assessmentFees, discounts, !saved) : "";
+}
+
+function exportStudentRecords(matches, historyById) {
+    const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry]));
+    const fields = {
+        "Student name": ({scholar}) => scholar.name,
+        "Student ID": ({scholar}) => scholar.id,
+        "Phone number": ({scholar}) => scholar.phone,
+        "Email": ({scholar}) => scholar.email,
+        "Address": ({scholar}) => scholar.address,
+        "College / year": ({scholar}) => scholar.course,
+        "School year": ({year}) => year,
+        "Semester": ({semester}) => semester,
+        "Scholarships": ({scholar}) => scholarshipNames(scholar).join(", "),
+        "Scholarship status": ({scholar}) => scholar.status,
+        "Assessment summary": ({scholar, year, semester}) => {
+            if (!year || !semester) return "";
+            const rows = (historyById.get(scholar.id) || []).filter(row =>
+                normalizeSchoolYear(row.year) === year && row.semester === semester);
+            const saved = rows.find(row => row.paymentAssessment?.length)?.paymentAssessment;
+            const names = rows.length ? [...new Set(rows.flatMap(row => row.scholarships || []))] : scholarshipNames(scholar);
+            const lines = applyAssessmentDiscounts(saved || window.assessmentFees || [], assessmentDiscounts(names, rows, catalog));
+            if (!lines.length) return "";
+            const fee = lines.reduce((sum, line) => sum + line.fee, 0);
+            const paid = lines.reduce((sum, line) => sum + line.paid, 0);
+            const adjustment = lines.reduce((sum, line) => sum + line.adjustment, 0);
+            const money = cents => (cents / 100).toFixed(2);
+            return `${saved ? "Recorded" : "Reference estimate"} (PHP) | Fees: ${money(fee)} | Discount: ${money(-adjustment)} | Paid: ${money(paid)} | Balance: ${money(fee + adjustment - paid)}`;
+        }
+    };
+    const labels = Object.keys(fields);
+    openExportDialog({
+        title: "student records",
+        summary: `${matches.length} matching records across all pages.`,
+        fields: labels,
+        formats: [["xlsx", "Excel (.xlsx)"], ["csv", "CSV (.csv)"]],
+        download(columns, format) {
+            const selected = columns.map(index => labels[index]);
+            const rows = matches.map(entry => selected.map(label => fields[label](entry) ?? ""));
+            downloadScholarshipRoster([selected, ...rows], format, "student-records");
+        }
+    });
+}
+
+function assessmentDiscounts(names, rows, catalog) {
+    return names.flatMap(name => {
         const item = catalog.get(name);
-        if (scholarshipGroup(item || [name, ""]) === "External" || statusFor(name) !== "Approved") return [];
+        if (scholarshipGroup(item || [name, ""]) === "External") return [];
         const snapshot = rows.find(row => row.awardDetails?.[name])?.awardDetails[name];
         const rate = scholarshipPercentage(snapshot?.benefit || item?.[4]);
         const coverage = String(snapshot?.coverage || item?.[3] || "").split(/\s*[,?+;]\s*/).map(assessmentFeeKey);
         return rate ? [{rate, coverage}] : [];
     });
-    const saved = rows.find(row => row.paymentAssessment?.length)?.paymentAssessment;
-    assessment.innerHTML = period ? paymentAssessment(saved || window.assessmentFees, discounts, !saved) : "";
 }
 
 function assessmentFeeKey(value) {

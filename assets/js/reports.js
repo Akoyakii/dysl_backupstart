@@ -212,7 +212,7 @@ function exportScholarshipUsage() {
     });
 }
 
-function downloadScholarshipRoster(rows, format) {
+function downloadScholarshipRoster(rows, format, filename = "scholarship-students") {
     const csv = () => rows.map(row => row.map(value => {
         let cell = String(value);
         if (typeof value === "string" && /^(?:\s*[=+@-]|[\t\r\n])/.test(cell)) cell = "'" + cell;
@@ -223,7 +223,7 @@ function downloadScholarshipRoster(rows, format) {
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
-    link.download = format === "xlsx" ? "scholarship-students.xlsx" : "scholarship-students.csv";
+    link.download = filename + (format === "xlsx" ? ".xlsx" : ".csv");
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

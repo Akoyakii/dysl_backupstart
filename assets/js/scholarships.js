@@ -112,7 +112,7 @@ function renderScholarships(){
             return `<details class="rounded-lg border dark:border-slate-700">
                 <summary class="cursor-pointer px-3 py-2 text-xs font-semibold">${escapeHtml(group)}</summary>
                 <div class="grid gap-2 border-t p-3 dark:border-slate-700">
-                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" name="coverage[]" value="${escapeHtml(group)}" data-coverage-group> All ${escapeHtml(group)} fees</label>
+                    <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" name="coverage[]" value="${escapeHtml(group)}" data-coverage-group> All ${escapeHtml(group)}</label>
                     ${values.filter(value => value !== group).map(value => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="coverage[]" value="${escapeHtml(value)}"> <span>${escapeHtml(value)}</span></label>`).join("")}
                 </div>
             </details>`;

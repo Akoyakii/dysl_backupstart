@@ -401,16 +401,35 @@ function paymentAssessment(lines, discounts, usesReference) {
     }
     const totals = items => items.reduce((sum, line) => [sum[0] + line.fee, sum[1] + line.paid, sum[2] + line.adjustment], [0, 0, 0]);
     const [fee, paid, adjustment] = totals(lines);
-    const display = [...groups].map(([category, items]) => `<h5 class="mt-3 font-semibold">${escapeHtml(category)}</h5>
-        <div class="overflow-x-auto"><table class="w-full text-xs tabular-nums">
-        <thead><tr><th>Fee</th><th>Fee Amount</th><th>Cumulative Payments</th><th>Adjustments</th><th>Current Outstanding</th></tr></thead>
-        <tbody>${items.map(line => `<tr class="border-t"><td>${escapeHtml(line.name)}${line.note ? `<small class="block">${escapeHtml(line.note)}</small>` : ""}</td><td>${money(line.fee)}</td><td>${money(line.paid)}</td><td>${money(line.adjustment)}</td><td>${money(line.fee + line.adjustment - line.paid)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr class="border-t font-semibold"><th>Total</th>${totals(items).map(value => `<td>${money(value)}</td>`).join("")}<td>${money(items.reduce((sum, line) => sum + line.fee + line.adjustment - line.paid, 0))}</td></tr></tfoot></table></div>`).join("");
-    return `<section class="mt-4 space-y-2 border-t pt-3">
-        <h4 class="font-bold">Payment assessment</h4>
-        <p class="text-xs text-slate-600 dark:text-slate-300">Adjustments reflect approved percentage scholarships on covered fees. ${usesReference ? "Reference fee schedule. No payments recorded for this semester." : ""}</p>
-        ${display || '<p class="text-slate-500">No payment assessment recorded for this semester.</p>'}
-        ${lines.length ? `<dl class="grid grid-cols-2 gap-2 border-t pt-2 tabular-nums"><dt>Grand total</dt><dd>${money(fee)}</dd><dt>Cumulative payments</dt><dd>${money(paid)}</dd><dt>Adjustments</dt><dd>${money(adjustment)}</dd><dt>Current outstanding</dt><dd>${money(fee + adjustment - paid)}</dd></dl>` : ""}
+    if (!lines.length) return '<p class="py-4">No fees recorded for this semester.</p>';
+    const balance = fee + adjustment - paid;
+    const summary = [["Original fees", fee], ["Scholarship discount", -adjustment], ["Payments", paid]];
+    const headers = ["Fee / installment", "Original fee", "Discount", "Paid", "Balance"];
+    const display = [...groups].map(([category, items]) => {
+        const [original, payments, change] = totals(items);
+        const cells = values => values.map(value => `<td class="whitespace-nowrap px-3 py-2 text-right">${money(value)}</td>`).join("");
+        return `<details class="rounded-xl border bg-white dark:border-slate-700 dark:bg-slate-900">
+            <summary class="cursor-pointer rounded-xl px-4 py-3 focus-visible:outline-offset-2">
+                <span class="font-semibold">${escapeHtml(category)}</span>
+                <span class="ml-1 text-xs text-slate-500">(${items.length})</span>
+                <span class="float-right font-semibold tabular-nums">${money(original + change - payments)}</span>
+            </summary>
+            <div class="overflow-x-auto border-t dark:border-slate-700"><table aria-label="${escapeHtml(category)} fee breakdown" class="w-full text-sm tabular-nums">
+                <thead class="bg-slate-50 dark:bg-slate-800"><tr>${headers.map((label, index) => `<th scope="col" class="px-3 py-2 ${index ? "text-right" : "text-left"}">${label}</th>`).join("")}</tr></thead>
+                <tbody>${items.map(line => `<tr class="border-t dark:border-slate-700"><th scope="row" class="px-3 py-2 text-left font-medium">${escapeHtml(line.name)}${line.note ? `<small class="block font-normal">${escapeHtml(line.note)}</small>` : ""}</th>${cells([line.fee, -line.adjustment, line.paid, line.fee + line.adjustment - line.paid])}</tr>`).join("")}</tbody>
+                <tfoot><tr class="border-t font-semibold dark:border-slate-700"><th scope="row" class="px-3 py-2 text-left">Total</th>${cells([original, -change, payments, original + change - payments])}</tr></tfoot>
+            </table></div>
+        </details>`;
+    }).join("");
+    return `<section class="mt-4 space-y-4">
+        <div class="rounded-xl border p-4 dark:border-slate-700">
+            <h4 class="text-sm font-semibold">${usesReference ? "Estimated balance" : "Outstanding balance"}</h4>
+            <p class="mt-1 text-3xl font-bold tabular-nums">${money(balance)}</p>
+            ${usesReference ? '<p class="mt-1 text-sm">Based on the reference fee schedule. No payments recorded for this semester.</p>' : ""}
+            <dl class="mt-4 grid gap-3 border-t pt-3 sm:grid-cols-3 dark:border-slate-700">${summary.map(([label, amount]) => `<div class="flex justify-between gap-2 sm:block"><dt class="text-sm">${label}</dt><dd class="font-semibold tabular-nums">${money(amount)}</dd></div>`).join("")}</dl>
+        </div>
+        <h5 class="font-bold">Balance by fee category</h5>
+        <div class="space-y-2">${display}</div>
     </section>`;
 }
 

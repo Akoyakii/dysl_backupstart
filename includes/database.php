@@ -52,12 +52,19 @@ function recordsDatabase(): PDO
     );
 }
 
+function normalizeCourseYearLabel(string $course): string
+{
+    return preg_replace('/\h+\?\h+(?=\d+(?:st|nd|rd|th)\h+Year\h*$)/i', " \u{00B7} ", $course);
+}
+
 function readRecords(PDO $db, bool $includeActivities = true): array
 {
     $records = ['scholars' => [], 'discountHistory' => [], 'activities' => []];
     $query = 'SELECT kind, payload FROM records' . ($includeActivities ? '' : " WHERE kind <> 'activities'");
     foreach ($db->query($query . ' ORDER BY record_id DESC') as $row) {
-        $records[$row['kind']][] = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+        $record = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+        if (is_string($record['course'] ?? null)) $record['course'] = normalizeCourseYearLabel($record['course']);
+        $records[$row['kind']][] = $record;
     }
     return $records;
 }
@@ -814,6 +821,7 @@ function readRenewals(PDO $db): array
             ORDER BY updated_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as &$row) {
             $row['id'] = (int) $row['id'];
+            $row['course'] = normalizeCourseYearLabel($row['course']);
         }
         return $rows;
     } catch (PDOException $error) {
@@ -949,7 +957,7 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
             $ordinal = match ($level) { 1 => '1st', 2 => '2nd', 3 => '3rd', default => $level . 'th' };
             $student = [
                 'id' => $id, 'name' => $last . ', ' . trim($first . ' ' . $field('middle_name')),
-                'course' => $department . ' ? ' . $ordinal . ' Year', 'program' => $field('program_code') ?: $field('program'),
+                'course' => $department . " \u{00B7} " . $ordinal . ' Year', 'program' => $field('program_code') ?: $field('program'),
                 'period' => $year, 'semester' => $term, 'scholarship' => [], 'status' => 'Not assigned',
                 'updated' => gmdate('Y-m-d H:i') . ' UTC',
                 'email' => filter_var($field('email'), FILTER_VALIDATE_EMAIL) ?: '', 'phone' => $field('contact'),

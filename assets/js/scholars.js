@@ -555,6 +555,7 @@ function renderRenewalStudentMatches() {
     if (!search || !output) return;
     const enrolled = enrolledRenewalIds(search.form);
     reviewRenewalStudents(search.form, enrolled);
+    renderImportedRenewalReview(search.form, enrolled);
     const query = search.value.trim().toLowerCase();
     output.replaceChildren();
     if (query.length < 2) return;
@@ -584,11 +585,49 @@ function renderRenewalStudentMatches() {
     }
 }
 
+function renderImportedRenewalReview(form, assigned) {
+    const output = document.getElementById("renewalImportReview");
+    const count = document.getElementById("renewalImportReviewCount");
+    const year = normalizeSchoolYear(form.elements.year.value);
+    const semester = form.elements.semester.value;
+    const selected = new Set(form.elements.students.value.split(/\r?\n/).map(id => id.trim()));
+    const awaiting = scholars.filter(student => {
+        const enrollment = student.verifiedEnrollment;
+        return enrollment?.source === "Enrollment export" &&
+            normalizeSchoolYear(enrollment.year) === year && enrollment.semester === semester &&
+            !assigned.has(student.id);
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    count.textContent = awaiting.length ? `${awaiting.length} imported students need scholarships for this term.`
+        : "No imported students need scholarships for this term.";
+    output.replaceChildren(...awaiting.map(student => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "block w-full rounded-lg border px-3 py-2 text-left text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800";
+        button.dataset.click = "addRenewalStudent";
+        button.dataset.reviewImport = "true";
+        button.dataset.studentId = student.id;
+        button.textContent = displayScholarName(student.name) + " (" + student.id + ") - " +
+            (selected.has(student.id) ? "Continue assigning" : "Assign scholarships");
+        return button;
+    }));
+}
+
 function addRenewalStudent(button) {
     const ids = button.form.elements.namedItem("students");
     const selected = ids.value.split(/\r?\n/).map(id => id.trim()).filter(Boolean);
     if (!selected.includes(button.dataset.studentId)) ids.value = [...selected, button.dataset.studentId].join("\n");
     renderRenewalStudentMatches();
+    if (button.dataset.reviewImport) {
+        const row = [...document.querySelectorAll("#renewalStudentReview details")]
+            .find(item => item.dataset.id === button.dataset.studentId);
+        if (row) {
+            row.open = true;
+            const custom = row.querySelector('input[type="checkbox"]');
+            if (custom && !custom.checked) custom.click();
+            row.querySelector("select")?.focus();
+            return;
+        }
+    }
     document.getElementById("renewalStudentSearch").focus();
 }
 
@@ -638,6 +677,7 @@ async function submitEnrollmentRenewals(event) {
             ...(file?.name ? {roster: await file.text(), rosterFormat: file.name.split(".").pop().toLowerCase()} : {})
         });
         const result = records.renewalSummary;
+        if (file?.name) form.elements.roster.value = "";
         const confirmed = enrolledRenewalIds(form);
         form.elements.students.value = studentIds.filter(id => !confirmed.has(id)).join("\n");
         renderRenewalStudentMatches();

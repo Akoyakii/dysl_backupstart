@@ -69,6 +69,11 @@
                     <span class="mt-1 block text-xs font-normal text-slate-500">Imports Regular enrollments for the selected term. Include first_name, last_name, department, and year_level to create new profiles.</span>
                 </label>
                 </details>
+                <fieldset class="space-y-2 rounded-xl border p-3 dark:border-slate-700">
+                    <legend class="px-1 text-sm font-bold">Imported students needing scholarships</legend>
+                    <p id="renewalImportReviewCount" class="text-sm text-slate-600 dark:text-slate-300" role="status"></p>
+                    <div id="renewalImportReview" class="max-h-64 space-y-2 overflow-y-auto"></div>
+                </fieldset>
                 <fieldset class="space-y-3 rounded-xl border p-3 dark:border-slate-700">
                     <legend class="px-1 text-sm font-semibold">Select students manually</legend>
                     <label class="block text-sm font-semibold">Search by name or student ID

@@ -963,7 +963,9 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         }
         $student['enrollmentStatus'] = 'Regular';
         $student['verifiedEnrollment'] = ['year' => $year, 'semester' => $term,
-            'source' => $imported ? 'Enrollment export' : 'Administrator confirmation',
+            'source' => $imported || (($student['verifiedEnrollment']['source'] ?? '') === 'Enrollment export' &&
+                ($student['verifiedEnrollment']['year'] ?? '') === $year && ($student['verifiedEnrollment']['semester'] ?? '') === $term)
+                ? 'Enrollment export' : 'Administrator confirmation',
             'verifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC'];
         if ($newStudent) {
             insertRecord($insertHistory, 'scholars', $student);

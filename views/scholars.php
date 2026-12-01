@@ -40,6 +40,16 @@
     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Confirm Regular enrollment for the active term. Open a selected student to review their scholarships and choose scholarships for the new term.</p>
 
     <div class="mt-5 grid gap-5">
+<details class="mb-5 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <summary class="cursor-pointer font-bold text-dyci-blue dark:text-blue-300">Import a Scholar Master List (Excel or CSV)</summary>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use the Scholar Master List CSV as your column template. The import reads the first sheet and adds new student IDs.</p>
+    <form data-submit="importScholarSpreadsheet" enctype="multipart/form-data" method="post" class="mt-3 flex flex-wrap items-end gap-3">
+        <label class="text-sm font-semibold">Excel workbook or CSV
+            <input name="spreadsheet" type="file" accept=".xlsx,.csv" required class="mt-1 block max-w-full text-sm">
+        </label>
+        <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2 text-sm font-bold text-white hover:bg-dyci-blueDark disabled:opacity-60">Import records</button>
+    </form>
+</details>
         <?php if ($isAdmin): ?>
         <section class="rounded-2xl border bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <h2 class="font-bold">Enroll students for the active term</h2>
@@ -56,7 +66,7 @@
                 </div>
                 <details class="rounded-xl border p-3"><summary class="cursor-pointer text-sm font-semibold">Import an enrollment roster</summary><label class="mt-3 block text-sm font-semibold">Enrollment export (CSV or JSON)
                     <input type="file" name="roster" accept=".csv,.json" class="mt-1 block w-full rounded-xl border px-3 py-2">
-                    <span class="mt-1 block text-xs font-normal text-slate-500">Use student_id, school_year, semester, and enrollment_status. Only Regular students for the selected term are imported.</span>
+                    <span class="mt-1 block text-xs font-normal text-slate-500">Imports Regular enrollments for the selected term. Include first_name, last_name, department, and year_level to create new profiles.</span>
                 </label>
                 </details>
                 <fieldset class="space-y-3 rounded-xl border p-3 dark:border-slate-700">

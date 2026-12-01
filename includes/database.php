@@ -824,7 +824,7 @@ function readRenewals(PDO $db): array
     }
 }
 
-function regularRosterIds(string $text, string $format, string $year, string $term): array
+function regularRosterIds(string $text, string $format, string $year, string $term, array &$profiles = []): array
 {
     if (strlen($text) > 256000) throw new InvalidArgumentException('The enrollment export is too large.');
     $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
@@ -862,6 +862,7 @@ function regularRosterIds(string $text, string $format, string $year, string $te
             throw new InvalidArgumentException('The enrollment export has conflicting statuses for the same student and term.');
         }
         $statuses[$id] = $regular;
+        if ($regular) $profiles[$id] ??= $row;
     }
     return array_map('strval', array_keys(array_filter($statuses)));
 }
@@ -877,12 +878,13 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         throw new DomainException('The enrollment roster must match the active school year and semester.');
     }
     $ids = $request['studentIds'] ?? null;
+    $rosterProfiles = [];
     $imported = array_key_exists('roster', $request);
     if ($imported) {
         if ($ids || !is_string($request['roster']) || !is_string($request['rosterFormat'] ?? null)) {
             throw new InvalidArgumentException('Choose one enrollment file or enter student IDs.');
         }
-        $ids = regularRosterIds($request['roster'], $request['rosterFormat'], $year, $term);
+        $ids = regularRosterIds($request['roster'], $request['rosterFormat'], $year, $term, $rosterProfiles);
     }
     if (!is_array($ids) || !$ids || count($ids) > 500) {
         throw new InvalidArgumentException('Provide 1–500 verified students for the active term.');
@@ -929,23 +931,56 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())');
     $insertHistory = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');
     $saveEnrollment = $db->prepare("UPDATE records SET payload = ? WHERE kind = 'scholars' AND student_id = ?");
-    $result = ['regular' => 0, 'created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
+    $result = ['regular' => 0, 'newStudents' => 0, 'created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
     foreach (array_unique($ids) as $id) {
         $student = $students[$id] ?? null;
-        if (!$student) { $result['review'][] = "$id: Student record not found."; continue; }
+        $newStudent = !$student;
+        if ($newStudent) {
+            $profile = $rosterProfiles[$id] ?? [];
+            $field = static fn(string $key): string => is_scalar($profile[$key] ?? null) ? trim((string) $profile[$key]) : '';
+            $first = $field('first_name');
+            $last = $field('last_name');
+            $department = $field('department');
+            $level = filter_var($field('year_level'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($first === '' || $last === '' || $department === '' || $level === false) {
+                $result['review'][] = "$id: Include first_name, last_name, department, and numeric year_level to add a new student.";
+                continue;
+            }
+            $ordinal = match ($level) { 1 => '1st', 2 => '2nd', 3 => '3rd', default => $level . 'th' };
+            $student = [
+                'id' => $id, 'name' => $last . ', ' . trim($first . ' ' . $field('middle_name')),
+                'course' => $department . ' ? ' . $ordinal . ' Year', 'program' => $field('program_code') ?: $field('program'),
+                'period' => $year, 'semester' => $term, 'scholarship' => [], 'status' => 'Not assigned',
+                'updated' => gmdate('Y-m-d H:i') . ' UTC',
+                'email' => filter_var($field('email'), FILTER_VALIDATE_EMAIL) ?: '', 'phone' => $field('contact'),
+            ];
+            try {
+                $student = validateRecord('scholars', $student);
+            } catch (InvalidArgumentException $error) {
+                $result['review'][] = "$id: " . $error->getMessage();
+                continue;
+            }
+        }
         $student['enrollmentStatus'] = 'Regular';
         $student['verifiedEnrollment'] = ['year' => $year, 'semester' => $term,
             'source' => $imported ? 'Enrollment export' : 'Administrator confirmation',
             'verifiedAt' => gmdate('Y-m-d H:i:s') . ' UTC'];
-        $saveEnrollment->execute([json_encode($student, JSON_THROW_ON_ERROR), $id]);
+        if ($newStudent) {
+            insertRecord($insertHistory, 'scholars', $student);
+            $result['newStudents']++;
+            $result['review'][] = "$id: Profile created. Select this student manually to assign scholarships.";
+        } else {
+            $saveEnrollment->execute([json_encode($student, JSON_THROW_ON_ERROR), $id]);
+        }
         $result['regular']++;
+        if ($newStudent) continue;
         $history = $historyById[$id] ?? [];
         $existing->execute([$id, $year, $term]);
         $hasAssignment = (bool) $existing->fetchColumn();
         $existing->closeCursor();
         $atTarget = static fn(array $row): bool =>
             canonicalReportYear($row['year'] ?? '') === $year && ($row['semester'] ?? '') === $term;
-        if ($hasAssignment || array_filter($history, $atTarget) || $atTarget(['year' => $student['period'] ?? '', 'semester' => $student['semester'] ?? ''])) {
+        if ($hasAssignment || array_filter($history, $atTarget) || (!empty($student['scholarship']) && $atTarget(['year' => $student['period'] ?? '', 'semester' => $student['semester'] ?? '']))) {
             $result['alreadyPresent']++;
             continue;
         }
@@ -987,6 +1022,12 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
             $insert->execute([$id, $student['name'], $student['course'], $name, $year, $term, $status, $previousYear, $previousTerm]);
             $details[$name] = ['status' => $status, 'coverage' => $byName[$name][3], 'benefit' => $byName[$name][4]];
             $result['created']++;
+        }
+        if (empty($student['scholarship']) && $atTarget(['year' => $student['period'] ?? '', 'semester' => $student['semester'] ?? ''])) {
+            $student['scholarship'] = $names;
+            $student['status'] = in_array('Pending', array_column($details, 'status'), true) ? 'Pending' : 'Approved';
+            $student['updated'] = gmdate('Y-m-d H:i') . ' UTC';
+            $saveEnrollment->execute([json_encode($student, JSON_THROW_ON_ERROR), $id]);
         }
         insertRecord($insertHistory, 'discountHistory', [
             'id' => $id, 'name' => $student['name'], 'course' => $student['course'], 'year' => $year, 'semester' => $term,

@@ -19,16 +19,6 @@ foreach ($reportSections as $heading => $links): ?>
 </section>
 <?php endforeach; ?>
 </div>
-<details class="mb-5 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-    <summary class="cursor-pointer font-bold text-dyci-blue dark:text-blue-300">Import student records from Excel</summary>
-    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use the Scholar Master List CSV as your column template. The import reads the first sheet and adds new student IDs.</p>
-    <form data-submit="importScholarSpreadsheet" enctype="multipart/form-data" method="post" class="mt-3 flex flex-wrap items-end gap-3">
-        <label class="text-sm font-semibold">Excel workbook or CSV
-            <input name="spreadsheet" type="file" accept=".xlsx,.csv" required class="mt-1 block max-w-full text-sm">
-        </label>
-        <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2 text-sm font-bold text-white hover:bg-dyci-blueDark disabled:opacity-60">Import records</button>
-    </form>
-</details>
 <?php endif; ?>
 <div class="mb-5 rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 <div class="mb-3 flex flex-col justify-between gap-2 md:flex-row md:items-center"><div><b>Analytics Filters</b><p class="text-xs text-slate-500">Filter the scholarship usage charts by school year, semester, or scholarship.</p></div><button data-click="resetAnalyticsFilters" class="rounded-xl border px-3 py-2 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Reset filters</button></div>

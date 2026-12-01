@@ -446,8 +446,7 @@ function enrolledRenewalIds(form) {
     const sameTerm = (y, term) => year && yearKey(y) === year && term === semester;
     const ids = new Set();
     for (const s of scholars) {
-        if (sameTerm(s.verifiedEnrollment?.year, s.verifiedEnrollment?.semester) ||
-            sameTerm(s.period, s.semester)) ids.add(s.id);
+        if (scholarshipNames(s).length && sameTerm(s.period, s.semester)) ids.add(s.id);
     }
     for (const row of discountHistory) if (sameTerm(row.year, row.semester)) ids.add(row.id);
     for (const row of renewals) if (sameTerm(row.school_year, row.semester)) ids.add(row.student_id);
@@ -643,7 +642,7 @@ async function submitEnrollmentRenewals(event) {
         form.elements.students.value = studentIds.filter(id => !confirmed.has(id)).join("\n");
         renderRenewalStudentMatches();
         const summary = document.createElement("p");
-        summary.textContent = `${result.regular} Regular enrollments confirmed · ${result.created} assignments created · ${result.alreadyPresent} already have a term record · ${result.review.length} need review`;
+        summary.textContent = `${result.regular} Regular enrollments confirmed ? ${result.newStudents ?? 0} new profiles · ${result.created} assignments created · ${result.alreadyPresent} already have a term record · ${result.review.length} need review`;
         const list = document.createElement("ul");
         list.className = "mt-2 max-h-48 list-disc overflow-auto pl-5";
         for (const message of result.review) {

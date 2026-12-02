@@ -191,8 +191,12 @@ try {
     if ($formattedExport && $snapshot === null) stopRequest(400, 'Choose a report to download.');
     if ($formattedExport) {
         writeAuditEvent($db, $account, 'report.downloaded', ['Report' => $title, 'Format' => 'Formatted HTML']);
-        header('Content-Type: text/html; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="scholarhub-' . ($selected['report_type'] ?? $type) . '.html"');
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode([
+            'filename' => 'scholarhub-' . ($selected['report_type'] ?? $type) . '.xlsx',
+            'rows' => [$snapshot['columns'], ...$snapshot['rows']],
+        ], JSON_THROW_ON_ERROR);
+        exit;
     }
     if ($snapshot !== null) {
         $reportRowCount = count($snapshot['rows']);
@@ -377,9 +381,9 @@ require __DIR__ . '/config.php';
                     <p class="text-sm text-slate-600"><?= reportText($snapshot['year'] ?: 'All school years') ?> · <?= reportText($snapshot['semester'] ?: 'All semesters') ?> · <?= reportText(($snapshot['college'] ?? '') ?: 'All colleges') ?> · <?= count($snapshot['rows']) ?> rows</p>
                 </div>
                 <?php if (!$selected): ?>
-                    <button type="submit" form="report-builder" name="intent" value="formatted" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download formatted report</button>
+                    <button type="submit" form="report-builder" name="intent" value="formatted" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download Excel (.xlsx)</button>
                 <?php else: ?>
-                    <a href="?<?= reportText($previewQuery . '&format=formatted') ?>" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download formatted report</a>
+                    <a data-report-excel href="?<?= reportText($previewQuery . '&format=formatted') ?>" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download Excel (.xlsx)</a>
                 <?php endif; ?>
                 <?php if (!$selected): ?>
                     <button type="submit" form="report-builder" name="intent" value="export" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Export CSV</button>
@@ -521,6 +525,7 @@ require __DIR__ . '/config.php';
     </div>
 </main>
 <script nonce="<?= cspNonce() ?>" src="assets/js/core.js?v=<?= filemtime(__DIR__ . '/assets/js/core.js') ?>"></script>
+<script nonce="<?= cspNonce() ?>" src="assets/js/roster-workbook.js?v=<?= filemtime(__DIR__ . '/assets/js/roster-workbook.js') ?>"></script>
 <script nonce="<?= cspNonce() ?>">
 const builder = document.getElementById("report-builder");
 function updateReportControls() {
@@ -616,6 +621,36 @@ liveReport.addEventListener("click", event => {
 });
 updateReportControls();
 if (!liveReport.querySelector("#report-preview")) refreshPreview();
+async function downloadReportExcel(url, options) {
+    previewStatus.textContent = "Preparing Excel file?";
+    try {
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error();
+        const {filename, rows} = await response.json();
+        const file = buildRosterWorkbook(rows, "ScholarHub Report");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(file);
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        previewStatus.textContent = "";
+    } catch {
+        previewStatus.textContent = "Excel export failed. Try again.";
+    }
+}
+builder.addEventListener("submit", event => {
+    if (event.defaultPrevented || event.submitter?.value !== "formatted") return;
+    event.preventDefault();
+    const body = new FormData(builder);
+    body.set("intent", "formatted");
+    downloadReportExcel(builder.action, {method: "POST", body});
+});
+liveReport.addEventListener("click", event => {
+    const link = event.target.closest("[data-report-excel]");
+    if (!link) return;
+    event.preventDefault();
+    downloadReportExcel(link.href);
+});
 bindWorkspaceControls();
 </script>
 <?php include __DIR__ . '/includes/export-dialog.php'; ?>

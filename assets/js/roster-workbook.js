@@ -1,4 +1,4 @@
-function buildRosterWorkbook(rows) {
+function buildRosterWorkbook(rows, sheetName = "Scholarship Roster") {
     const namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -7,14 +7,22 @@ function buildRosterWorkbook(rows) {
     const xmlText = value => String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
         .replace(/_x[\da-f]{4}_/gi, match => "_x005F_" + match.slice(1))
         .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-    const columnName = index => String.fromCharCode(65 + index);
+    const columnName = index => {
+        let name = "";
+        for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+            name = String.fromCharCode(65 + (n - 1) % 26) + name;
+        }
+        return name;
+    };
     const range = "A1:" + columnName(rows[0].length - 1) + rows.length;
     const columns = rows[0].map((field, index) =>
         `<col min="${index + 1}" max="${index + 1}" width="${widths[field] || 24}" customWidth="1"/>`).join("");
     const sheetRows = rows.map((row, index) => {
         const style = index === 0 ? 1 : index % 2 ? 2 : 3;
         const cells = row.map((value, column) =>
-            `<c r="${columnName(column)}${index + 1}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`).join("");
+            typeof value === "number" && Number.isFinite(value)
+                ? `<c r="${columnName(column)}${index + 1}" s="${style}"><v>${value}</v></c>`
+                : `<c r="${columnName(column)}${index + 1}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`).join("");
         return `<row r="${index + 1}"${index === 0 ? ' ht="26" customHeight="1"' : ""}>${cells}</row>`;
     }).join("");
     const files = {
@@ -26,7 +34,7 @@ function buildRosterWorkbook(rows) {
             <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
         </Types>`,
         "_rels/.rels": `<Relationships xmlns="${packageRelationships}"><Relationship Id="rId1" Type="${relationships}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-        "xl/workbook.xml": `<workbook xmlns="${namespace}" xmlns:r="${relationships}"><bookViews><workbookView/></bookViews><sheets><sheet name="Scholarship Roster" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        "xl/workbook.xml": `<workbook xmlns="${namespace}" xmlns:r="${relationships}"><bookViews><workbookView/></bookViews><sheets><sheet name="${xmlText(sheetName).replaceAll('"', '&quot;')}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
         "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${packageRelationships}">
             <Relationship Id="rId1" Type="${relationships}/worksheet" Target="worksheets/sheet1.xml"/>
             <Relationship Id="rId2" Type="${relationships}/styles" Target="styles.xml"/>

@@ -52,7 +52,7 @@ try {
         }
         if (isset($_GET['report'])) {
             $report = $_GET['report'];
-            if (!is_string($report) || !isset(REPORT_TITLES[$report])) {
+            if (!is_string($report) || !in_array($report, array_merge(...array_values(ACTIVE_REPORT_GROUPS)), true)) {
                 respond(400, ['error' => 'Choose a valid report.']);
             }
             $records = readRecords($db, $report === 'activity-history');

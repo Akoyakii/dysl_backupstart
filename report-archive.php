@@ -16,6 +16,7 @@ try {
         stopRequest(403, 'Staff or Administrator access is required.');
     }
     $isAdmin = $account['role'] === 'admin';
+    $activeTypes = array_merge(...array_values(ACTIVE_REPORT_GROUPS));
     $reportTitles = REPORT_TITLES;
     if (!$isAdmin) unset($reportTitles['activity-history']);
     if (!requestLimit($db, 'report-archive', 60, 60)) {
@@ -45,7 +46,7 @@ try {
         }
         $customTerms = array_column(availableSemesters($db), 'semester');
         $allTerms = array_values(array_unique([...SCHOLAR_SEMESTERS, ...$customTerms]));
-        if (!is_string($type) || !isset(REPORT_TITLES[$type]) || !is_string($year) || strlen($year) > 64 ||
+        if (!is_string($type) || !in_array($type, $activeTypes, true) || !is_string($year) || strlen($year) > 64 ||
             !is_string($semester) || ($semester !== '' && !in_array($semester, $allTerms, true)) ||
             !is_string($college) || strlen($college) > 1024) {
             stopRequest(400, 'Choose valid report filters.');
@@ -175,7 +176,7 @@ try {
         }
     } elseif ($method === 'GET' && isset($_GET['preview'])) {
         $type = $_GET['preview'];
-        if (!is_string($type) || !isset($reportTitles[$type])) {
+        if (!is_string($type) || !in_array($type, $activeTypes, true)) {
             stopRequest(404, 'Report not found.');
         }
         $previewRecords = readRecords($db, $type === 'activity-history');
@@ -278,13 +279,7 @@ require __DIR__ . '/config.php';
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
                 <select name="type" class="mt-1 block w-full rounded-xl border px-3 py-2">
-                    <?php foreach ([
-                        'Reference summaries' => ['department-term-matrix', 'school-year-matrix', 'scholarship-usage-matrix'],
-                        'Financial and grant reports' => ['internal-discounts', 'external-grants'],
-                        'Student and scholarship records' => ['scholar-master-list', 'enrollment-summary', 'scholarship-summary', 'scholarship-types-summary'],
-                        'Grouped summaries' => ['college-summary', 'semester-summary', 'college-semester-summary'],
-                        'Administration' => ['activity-history'],
-                    ] as $group => $keys): ?>
+                    <?php foreach (ACTIVE_REPORT_GROUPS as $group => $keys): ?>
                         <?php $visible = array_intersect($keys, array_keys($reportTitles)); if (!$visible) continue; ?>
                         <optgroup label="<?= reportText($group) ?>">
                             <?php foreach ($visible as $key): ?>

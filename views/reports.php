@@ -4,17 +4,12 @@
 <?php if ($canManageRecords): ?>
 <div class="mb-5 grid gap-4 md:grid-cols-3">
 <?php
-$reportSections = [
-    'Funding and decisions' => ['internal-discounts' => 'Internal Scholarship Discounts', 'external-grants' => 'External Grant Decisions'],
-    'Academic summaries' => ['enrollment-summary' => 'Current Enrollment Summary', 'semester-summary' => 'Per-Semester Summary', 'college-summary' => 'College Summary', 'scholarship-summary' => 'Scholarship Summary'],
-    'Records and reference' => ['scholar-master-list' => 'Scholar Master List', 'scholarship-types-summary' => 'Scholarship Types Summary'],
-];
-if ($isAdmin) $reportSections['Records and reference']['activity-history'] = 'Activity History';
-foreach ($reportSections as $heading => $links): ?>
+require_once __DIR__ . '/../includes/reports.php';
+foreach (ACTIVE_REPORT_GROUPS as $heading => $links): ?>
 <section class="rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
     <h2 class="mb-2 font-bold"><?= htmlspecialchars($heading) ?></h2>
-    <?php foreach ($links as $key => $label): ?>
-    <a class="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-dyci-blue hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800" href="report-archive?preview=<?= $key ?>#report-preview"><?= htmlspecialchars($label) ?><span aria-hidden="true">&rsaquo;</span></a>
+    <?php foreach ($links as $key): ?>
+    <a class="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-dyci-blue hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800" href="report-archive?preview=<?= $key ?>#report-preview"><?= htmlspecialchars(REPORT_TITLES[$key]) ?><span aria-hidden="true">&rsaquo;</span></a>
     <?php endforeach; ?>
 </section>
 <?php endforeach; ?>

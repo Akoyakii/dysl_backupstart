@@ -16,6 +16,12 @@ const REPORT_TITLES = [
     'activity-history' => 'Activity History',
 ];
 
+const ACTIVE_REPORT_GROUPS = [
+    'Academic summaries' => ['department-term-matrix', 'school-year-matrix', 'scholarship-usage-matrix'],
+    'Funding and decisions' => ['internal-discounts', 'external-grants'],
+    'Student records' => ['scholar-master-list'],
+];
+
 const FIXED_SUMMARY_GROUPS = ['college-summary' => 'college', 'semester-summary' => 'semester'];
 
 const SUMMARY_GROUPS = [

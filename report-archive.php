@@ -238,7 +238,7 @@ function reportText(string|int $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
-$workspacePageTitle = 'Report Archive';
+$workspacePageTitle = 'Report workspace';
 $workspaceActiveView = 'reports';
 require __DIR__ . '/config.php';
 ?>
@@ -268,7 +268,7 @@ require __DIR__ . '/config.php';
     <div class="space-y-4">
         <a href="index#reports" class="group inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-dyci-blue transition-colors hover:border-dyci-blue hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800">
             <svg aria-hidden="true" class="h-4 w-4 transition-transform group-hover:-translate-x-0.5 group-focus-visible:-translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
-            Back to reports
+            Reports &amp; Analytics overview
         </a>
         <h1 class="text-balance text-3xl font-black tracking-tight">Report workspace</h1>
     </div>

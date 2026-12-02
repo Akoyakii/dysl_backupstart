@@ -9,7 +9,9 @@
     <div class="min-h-0 flex-1 overflow-y-auto py-4">
         <nav aria-label="Scholarship workspace">
             <?php foreach (['dashboard' => 'Dashboard', 'scholars' => 'Scholars &amp; Discounts', 'scholarships' => 'Scholarship Library', 'reports' => 'Reports &amp; Records'] as $view => $label): ?>
-                <?php if (isset($workspacePageTitle)): ?>
+                <?php if ($view === 'reports' && canManageRecords($account['role'])): ?>
+                    <a href="report-archive?preview=department-term-matrix" class="nav<?= ($workspaceActiveView ?? '') === 'reports' ? ' active' : '' ?>"<?= ($workspaceActiveView ?? '') === 'reports' ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+                <?php elseif (isset($workspacePageTitle)): ?>
                     <a href="index#<?= $view ?>" class="nav<?= ($workspaceActiveView ?? '') === $view ? ' active' : '' ?>"
                         <?= ($workspaceActiveView ?? '') === $view ? 'aria-current="location"' : '' ?>><?= $label ?></a>
                 <?php else: ?>

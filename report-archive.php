@@ -272,10 +272,10 @@ require __DIR__ . '/config.php';
         </a>
         <h1 class="text-balance text-3xl font-black tracking-tight">Report workspace</h1>
     </div>
-    <section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]"><section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-center justify-between gap-3"><h2 class="font-bold">Build a report</h2><a href="#saved-reports" class="text-sm font-semibold text-dyci-blue dark:text-white">Saved reports &darr;</a></div>
-        <p class="mt-1 text-sm text-slate-600">Preview the filtered results or save a dated copy to the archive.</p>
-        <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <p class="mt-1 text-sm text-slate-600">Changes update the preview automatically.</p>
+        <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 grid gap-3">
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
                 <select name="type" class="mt-1 block w-full rounded-xl border px-3 py-2">
@@ -307,7 +307,7 @@ require __DIR__ . '/config.php';
                     <?php foreach (array_keys($collegeOptions) as $option): ?><option<?= $option === ($snapshot['college'] ?? '') ? ' selected' : '' ?>><?= reportText($option) ?></option><?php endforeach; ?>
                 </select>
             </label>
-            <fieldset class="rounded-xl border p-4 sm:col-span-2 lg:col-span-4 dark:border-slate-700">
+            <fieldset class="rounded-xl border p-4 dark:border-slate-700">
                 <legend class="px-2 text-sm font-semibold">Summary report options</legend>
                 <label class="mb-3 block text-sm font-semibold">Scholarship
                     <select name="scholarship" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
@@ -331,10 +331,10 @@ require __DIR__ . '/config.php';
                 </div>
             </fieldset>
             <?php if ($snapshot): ?>
-            <details data-fields-for="<?= reportText($selected['report_type'] ?? $type) ?>" class="rounded-xl border p-3 sm:col-span-2 lg:col-span-4">
+            <details open data-fields-for="<?= reportText($selected['report_type'] ?? $type) ?>" class="rounded-xl border p-3">
                 <summary class="cursor-pointer font-semibold">Choose report fields</summary>
                 <input type="hidden" name="field_report" value="<?= reportText($selected['report_type'] ?? $type) ?>">
-                <div class="mt-3 flex flex-wrap gap-4"><?php foreach ($snapshot['available_columns'] ?? $snapshot['columns'] as $field): ?>
+                <div class="mt-3 grid gap-2"><?php foreach ($snapshot['available_columns'] ?? $snapshot['columns'] as $field): ?>
                     <label><input type="checkbox" data-column="<?= reportText($field) ?>" <?= in_array($field, $snapshot['columns'], true) ? 'checked' : '' ?>> <?= reportText($field) ?></label>
                 <?php endforeach; ?></div>
             </details>
@@ -345,13 +345,14 @@ require __DIR__ . '/config.php';
                     <option value="<?= $key ?>" <?= ($snapshot['chart'] ?? 'none') === $key ? 'selected' : '' ?>><?= $label ?></option>
                 <?php endforeach; ?></select>
             </label>
-            <div class="flex flex-wrap gap-2 sm:col-span-2">
-                <button type="submit" name="intent" value="preview" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Preview report</button>
+            <div class="flex flex-wrap gap-2">
+                <button id="manualPreview" type="submit" name="intent" value="preview" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Preview report</button>
                 <button type="submit" name="intent" value="save" class="rounded-xl border px-4 py-2.5 text-sm font-bold">Save report</button>
             </div>
-        </form>
+            <p id="previewStatus" role="status" class="text-sm"></p></form>
     </section>
     <?php endif; ?>
+    <?php if (!$formattedExport): ?><div id="liveReport" class="min-w-0"><?php endif; ?>
     <?php if ($snapshot !== null): ?>
         <section id="report-preview" class="scroll-mt-24 overflow-hidden rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900">
             <?php if ($formattedExport): ?>
@@ -500,7 +501,7 @@ require __DIR__ . '/config.php';
         </section>
     <?php endif; ?>
     <?php if (!$formattedExport): ?>
-    <section id="saved-reports" class="scroll-mt-24 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    </div></div><section id="saved-reports" class="scroll-mt-24 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 class="mb-3 scroll-mt-24 font-bold">Saved reports</h2>
         <?php if (!$archives): ?><p class="text-sm text-slate-600">No reports on this page.</p><?php endif; ?>
         <ul class="divide-y dark:divide-slate-800">
@@ -557,8 +558,64 @@ builder.addEventListener("submit", event => {
         builder.append(input);
     }
 });
-builder.elements.type.addEventListener("change", updateReportControls);
+const liveReport = document.getElementById("liveReport");
+const previewStatus = document.getElementById("previewStatus");
+const manualPreview = document.getElementById("manualPreview");
+manualPreview.hidden = true;
+let revision = 0;
+let timer;
+let request;
+function refreshPreview(page = 1) {
+    const current = ++revision;
+    clearTimeout(timer);
+    request?.abort();
+    updateReportControls();
+    const fields = builder.querySelector("[data-fields-for]");
+    liveReport.hidden = true;
+    if (fields && !fields.hidden && !fields.querySelector("[data-column]:checked")) {
+        previewStatus.textContent = "Select at least one field to preview.";
+        return;
+    }
+    previewStatus.textContent = "Updating preview…";
+    timer = setTimeout(async () => {
+        request = new AbortController();
+        const data = new FormData(builder);
+        data.set("intent", "preview");
+        data.set("preview_page", page);
+        data.delete("omit[]");
+        if (fields && !fields.hidden) {
+            for (const box of fields.querySelectorAll("[data-column]:not(:checked)")) data.append("omit[]", box.dataset.column);
+        }
+        try {
+            const response = await fetch(builder.action, {method: "POST", body: data, signal: request.signal});
+            if (!response.ok) throw new Error();
+            const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+            if (current !== revision) return;
+            const preview = doc.querySelector("#report-preview");
+            const nextFields = doc.querySelector("[data-fields-for]");
+            if (!preview || !nextFields) throw new Error();
+            if (!fields) builder.elements.chart.closest("label").before(nextFields);
+            else if (fields.dataset.fieldsFor !== nextFields.dataset.fieldsFor ||
+                JSON.stringify([...fields.querySelectorAll("[data-column]")].map(box => box.dataset.column)) !==
+                JSON.stringify([...nextFields.querySelectorAll("[data-column]")].map(box => box.dataset.column))) fields.replaceWith(nextFields);
+            liveReport.replaceChildren(preview);
+            liveReport.hidden = false;
+            previewStatus.textContent = "";
+            manualPreview.hidden = true;
+        } catch {
+            if (current !== revision) return;
+            previewStatus.textContent = "Preview unavailable. Try again.";
+            manualPreview.hidden = false;
+        }
+    }, 300);
+}
+builder.addEventListener("change", () => refreshPreview());
+liveReport.addEventListener("click", event => {
+    const button = event.target.closest('button[name="preview_page"]');
+    if (button) { event.preventDefault(); refreshPreview(button.value); }
+});
 updateReportControls();
+if (!liveReport.querySelector("#report-preview")) refreshPreview();
 bindWorkspaceControls();
 </script>
 <?php include __DIR__ . '/includes/export-dialog.php'; ?>

@@ -1,6 +1,9 @@
 <?php
 
 const REPORT_TITLES = [
+    'department-term-matrix' => 'Departmental per-semester summary',
+    'school-year-matrix' => 'School year summary',
+    'scholarship-usage-matrix' => 'Scholarship usage summary',
     'scholar-master-list' => 'Scholar Master List',
     'scholarship-summary' => 'Scholarship Summary',
     'scholarship-types-summary' => 'Scholarship Types Summary',
@@ -104,9 +107,57 @@ function internalDiscountReport(array $records): Generator
     }
 }
 
+function referenceSummaryRows(string $type, array $records): Generator
+{
+    $matrix = [];
+    $columns = [];
+    $usage = $type === 'scholarship-usage-matrix';
+    $byYear = $type === 'school-year-matrix';
+    if ($usage) {
+        $students = array_column($records['scholars'], null, 'id');
+        $seen = [];
+        foreach ($records['discountHistory'] as $row) {
+            $college = reportCollege($row['course'] ?? $students[$row['id']]['course'] ?? '') ?: 'Unknown department';
+            $columns[$college] = true;
+            foreach ($row['scholarships'] as $name) {
+                $key = serialize([$row['id'], canonicalReportYear($row['year']), $row['semester'], $name]);
+                if (isset($seen[$key])) continue;
+                $seen[$key] = true;
+                $matrix[$name][$college] = ($matrix[$name][$college] ?? 0) + 1;
+            }
+        }
+        foreach ($records['catalog'] ?? scholarshipCatalog() as $item) $matrix[$item[0]] ??= [];
+    } else {
+        foreach (internalDiscountReport($records) as $index => $row) {
+            if ($index === 0 || $row[0] === 'Total') continue;
+            [$year, $semester, $college] = $row;
+            $group = $byYear ? $year : $college;
+            $column = $byYear ? $semester : trim("$year $semester");
+            $columns[$column] = true;
+            $matrix[$group][$column] = ($matrix[$group][$column] ?? 0) - (int)round((float)$row[5] * 100);
+        }
+    }
+    ksort($matrix, SORT_NATURAL | SORT_FLAG_CASE);
+    ksort($columns, SORT_NATURAL | SORT_FLAG_CASE);
+    $label = $usage ? 'Scholarship' : ($byYear ? 'School year' : 'College / department');
+    yield [$label, ...array_keys($columns), $usage ? 'Total assignments' : 'Total discount impact (PHP)'];
+    foreach ($matrix as $group => $values) {
+        $cells = [];
+        foreach ($columns as $column => $_) $cells[] = $values[$column] ?? 0;
+        $cells[] = array_sum($cells);
+        if (!$usage) $cells = array_map(static fn($cents) => number_format($cents / 100, 2, '.', ''), $cells);
+        yield [$group, ...$cells];
+    }
+}
+
 function reportRows(string $report, array $records, array $audit, string $groupBy = 'college-semester', array $metrics = [], string $scholarshipFilter = ''): Generator
 {
     switch ($report) {
+        case 'department-term-matrix':
+        case 'school-year-matrix':
+        case 'scholarship-usage-matrix':
+            yield from referenceSummaryRows($report, $records);
+            break;
         case 'scholar-master-list':
             yield ['Student ID', 'Student name', 'Course / year', 'School year', 'Semester', 'Scholarships', 'Status', 'Last updated'];
             foreach ($records['scholars'] as $scholar) {
@@ -358,7 +409,7 @@ function buildReportSnapshot(string $type, array $records, array $audit, string 
             return $matches($period, $term);
         });
     }
-    if ($type === 'internal-discounts' || $type === 'college-semester-summary' || isset(FIXED_SUMMARY_GROUPS[$type])) {
+    if (in_array($type, ['department-term-matrix', 'school-year-matrix', 'scholarship-usage-matrix', 'internal-discounts'], true) || $type === 'college-semester-summary' || isset(FIXED_SUMMARY_GROUPS[$type])) {
         $records['scholars'] = $summaryScholars;
     }
     $rows = iterator_to_array(reportRows($type, $records, $audit, $groupBy, $metrics, $scholarshipFilter), false);

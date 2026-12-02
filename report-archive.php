@@ -278,8 +278,19 @@ require __DIR__ . '/config.php';
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
                 <select name="type" class="mt-1 block w-full rounded-xl border px-3 py-2">
-                    <?php foreach ($reportTitles as $key => $label): ?>
-                        <option value="<?= reportText($key) ?>"<?= $key === ($selected['report_type'] ?? $type ?? '') ? ' selected' : '' ?>><?= reportText($label) ?></option>
+                    <?php foreach ([
+                        'Reference summaries' => ['department-term-matrix', 'school-year-matrix', 'scholarship-usage-matrix'],
+                        'Financial and grant reports' => ['internal-discounts', 'external-grants'],
+                        'Student and scholarship records' => ['scholar-master-list', 'enrollment-summary', 'scholarship-summary', 'scholarship-types-summary'],
+                        'Grouped summaries' => ['college-summary', 'semester-summary', 'college-semester-summary'],
+                        'Administration' => ['activity-history'],
+                    ] as $group => $keys): ?>
+                        <?php $visible = array_intersect($keys, array_keys($reportTitles)); if (!$visible) continue; ?>
+                        <optgroup label="<?= reportText($group) ?>">
+                            <?php foreach ($visible as $key): ?>
+                                <option value="<?= reportText($key) ?>"<?= $key === ($selected['report_type'] ?? $type ?? '') ? ' selected' : '' ?>><?= reportText($reportTitles[$key]) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
                     <?php endforeach; ?>
                 </select>
             </label>

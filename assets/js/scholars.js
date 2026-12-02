@@ -267,16 +267,12 @@ function editViewScholar() {
     if (!student) return;
     const nameParts = String(student.name || "").split(",");
     const given = (nameParts[1] || "").trim().split(/\s+/);
-    const fields = {viewFirstName: given.shift() || "", viewMiddleName: given.join(" "), viewLastName: (nameParts[0] || "").trim(), viewId: student.id, viewEmail: student.email || "", viewPhone: student.phone || "", viewAddress: student.address || ""};
+    const fields = {viewFirstName: given.shift() || "", viewMiddleName: given.join(" "), viewLastName: (nameParts[0] || "").trim(), viewEmail: student.email || "", viewPhone: student.phone || "", viewAddress: student.address || ""};
     Object.entries(fields).forEach(([elementId, value]) => {
         const element = document.getElementById(elementId);
         if (!element) return;
         element.innerHTML = `<input type="${elementId === "viewEmail" ? "email" : elementId === "viewPhone" ? "tel" : "text"}" aria-label="${element.previousElementSibling.textContent}" data-view-edit-field="${elementId}" value="${escapeHtml(value)}" class="w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800">`;
         const input = element.firstElementChild;
-        if (elementId === "viewId") {
-            input.inputMode = "numeric";
-            input.addEventListener("input", () => formatStudentId(input, false));
-        }
         const format = {viewEmail: formatScholarEmail, viewPhone: formatScholarPhone}[elementId];
         if (format) {
             input.value = format(input.value);
@@ -309,16 +305,16 @@ async function saveViewEdit() {
     const student = scholars.find(item => item.id === id);
     if (!student) return;
     const value = field => document.querySelector(`[data-view-edit-field="${field}"]`)?.value.trim() || "";
-    const first = value("viewFirstName"), middle = value("viewMiddleName"), last = value("viewLastName"), newId = value("viewId");
+    const first = value("viewFirstName"), middle = value("viewMiddleName"), last = value("viewLastName");
     const email = formatScholarEmail(value("viewEmail"));
     const phone = formatScholarPhone(value("viewPhone"));
     const address = value("viewAddress");
     const enrollmentStatus = value("viewEnrollmentStatus");
     if (email && !document.querySelector('[data-view-edit-field="viewEmail"]').checkValidity()) { showToast("Enter a valid email address."); return; }
-    if (!first || !last || !/^\d{4}-\d{5}$/.test(newId)) { showToast("Enter a valid name and student ID."); return; }
+    if (!first || !last) { showToast("Enter a valid name."); return; }
     try {
         const name = `${last}, ${first}${middle ? ` ${middle}` : ""}`;
-        await requestRecords({action: "edit-scholar", id, newId, name, email, phone, address, enrollmentStatus, scholarship: scholarshipNames(student), status: student.status}, {...student, id: newId, name, email, phone, address, enrollmentStatus});
+        await requestRecords({action: "edit-scholar", id, name, email, phone, address, enrollmentStatus, scholarship: scholarshipNames(student), status: student.status}, {...student, name, email, phone, address, enrollmentStatus});
         closeViewModal();
         showToast("Student details saved.");
     } catch (error) { showToast(error.message); }

@@ -83,7 +83,7 @@
             <input name="editName" required maxlength="1024" class="mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal dark:border-slate-700 dark:bg-slate-900">
         </label>
         <label class="block text-sm font-bold">Student ID
-            <input name="newId" required inputmode="numeric" data-input="formatStudentId" class="mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal tabular-nums dark:border-slate-700 dark:bg-slate-900" placeholder="2026-00125">
+            <input name="newId" readonly class="mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal tabular-nums dark:border-slate-700 dark:bg-slate-900" placeholder="2026-00125">
         </label>
     </div>
 </fieldset>

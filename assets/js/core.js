@@ -198,15 +198,9 @@ async function submitScholar(e) {
     const editId = form.dataset.editId;
     if (editId) {
         const name = (f.get("editName") || "").trim();
-        const newId = (f.get("newId") || "").trim();
         if (!name) {
             showToast("Enter the student's full name.");
             form.elements.namedItem("editName").focus();
-            return;
-        }
-        if (newId !== editId && !/^[0-9]{4}-[0-9]{5}$/.test(newId)) {
-            showToast("Enter a student ID in the format 2026-00125.");
-            form.elements.namedItem("newId").focus();
             return;
         }
         if (!selected.length) {
@@ -220,15 +214,10 @@ async function submitScholar(e) {
             const student = scholars.find(scholar => scholar.id === editId);
             const status = f.get("status");
             const waivedRaw = (f.get("waivedAmount") || "").trim();
-            const payload = {action: "edit-scholar", id: editId, newId, name, scholarship: selected, status};
+            const payload = {action: "edit-scholar", id: editId, name, scholarship: selected, status};
             if (waivedRaw !== "") payload.waivedAmount = Number(waivedRaw);
             await requestRecords(payload,
-                student && newId === editId ? {...student, name, scholarship: selected, status} : undefined);
-            const search = document.getElementById("search");
-            if (newId !== editId && search.value.trim() === editId) {
-                search.value = newId;
-                renderScholars();
-            }
+                student ? {...student, name, scholarship: selected, status} : undefined);
             if (form.dataset.editId === editId) closeModal();
             showToast("Student record saved.");
         } catch (error) {

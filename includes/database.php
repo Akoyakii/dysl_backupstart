@@ -598,7 +598,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
     $scholar = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
     $originalNames = (array) ($scholar['scholarship'] ?? []);
     $updated = array_replace($scholar, [
-        'id' => array_key_exists('newId', $request) ? $request['newId'] : $id,
+        'id' => $id,
         'name' => array_key_exists('name', $request) ? $request['name'] : $scholar['name'],
         'scholarship' => $request['scholarship'] ?? null,
         'status' => $request['status'] ?? null,
@@ -616,9 +616,8 @@ function editScholarAssignments(PDO $db, array $request): ?array
     if (array_key_exists('waivedAmount', $request)) {
         $updated['waivedAmount'] = $request['waivedAmount'];
     }
-    if ($updated['id'] !== $id &&
-        (!is_string($updated['id']) || !preg_match('/\A[0-9]{4}-[0-9]{5}\z/', $updated['id']))) {
-        throw new InvalidArgumentException('Enter a student ID in the format 2026-00125.');
+    if (array_key_exists('newId', $request) && $request['newId'] !== $id) {
+        throw new InvalidArgumentException('Student ID cannot be changed.');
     }
     $validated = validateRecord('scholars', $updated);
     $names = $validated['scholarship'];
@@ -641,18 +640,13 @@ function editScholarAssignments(PDO $db, array $request): ?array
             throw new InvalidArgumentException('Amount waived is available only for TES or TDP records.');
         }
     }
-    $identityChanged = $updated['id'] !== $id || $updated['name'] !== $scholar['name'];
+    $identityChanged = $updated['name'] !== $scholar['name'];
     $profileChanged = false;
     foreach (['email', 'phone', 'address', 'enrollmentStatus'] as $field) {
         if (($updated[$field] ?? '') !== ($scholar[$field] ?? '')) $profileChanged = true;
     }
     if (!$assignmentsChanged && !$identityChanged && !$statusChanged && !$profileChanged) return null;
     $historyId = "BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.id'))";
-    if ($updated['id'] !== $id) {
-        $check = $db->prepare("SELECT 1 FROM records WHERE kind = 'discountHistory' AND $historyId = ? LIMIT 1");
-        $check->execute([$updated['id']]);
-        if ($check->fetchColumn()) throw new DomainException('The student ID is already in use by a discount record.');
-    }
     $save = $db->prepare('UPDATE records SET student_id = ?, payload = ? WHERE record_id = ?');
     if (!$assignmentsChanged) $updated['scholarship'] = $originalNames;
     $save->execute([$updated['id'], json_encode($updated, JSON_THROW_ON_ERROR), $row['record_id']]);

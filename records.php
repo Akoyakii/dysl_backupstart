@@ -50,24 +50,7 @@ try {
         if (isset($_GET['audit'])) {
             respond(200, ['audit' => latestAuditEvents($db, $account['role'] === 'admin')]);
         }
-        if (isset($_GET['report'])) {
-            $report = $_GET['report'];
-            if (!is_string($report) || !in_array($report, array_merge(...array_values(ACTIVE_REPORT_GROUPS)), true)) {
-                respond(400, ['error' => 'Choose a valid report.']);
-            }
-            $records = readRecords($db, $report === 'activity-history');
-            $audit = $report === 'activity-history' ? latestAuditEvents($db) : [];
-            $rows = reportRows($report, $records, $audit);
-            $columns = reportExportColumns($_GET['columns'] ?? null, count($rows->current()));
-            writeAuditEvent($db, $account, 'report.downloaded', ['Report' => REPORT_TITLES[$report]]);
-            header('Content-Type: text/csv; charset=utf-8');
-            header('Content-Disposition: attachment; filename="' . $report . '-' . gmdate('Y-m-d') . '.csv"');
-            $stream = fopen('php://output', 'wb');
-            fwrite($stream, "\xEF\xBB\xBF");
-            writeReportCsv($stream, $rows, $columns);
-            fclose($stream);
-            exit;
-        }
+        if (isset($_GET['report'])) respond(410, ['error' => 'Download Excel from the report workspace.']);
         $records = readRecords($db, $isAdmin);
         if (isset($_GET['backup'])) {
             writeAuditEvent($db, $account, 'backup.generated', [

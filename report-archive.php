@@ -40,7 +40,7 @@ try {
         $scholarship = '';
         $intent = $_POST['intent'] ?? 'save';
         $draftPage = filter_var($_POST['preview_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-        if (!in_array($intent, ['preview', 'save', 'export', 'formatted'], true)) stopRequest(400, 'Choose a valid report action.');
+        if (!in_array($intent, ['preview', 'save', 'formatted'], true)) stopRequest(400, 'Choose a valid report action.');
         if (!$isAdmin && $type === 'activity-history') {
             stopRequest(403, 'Audit logs require administrator access.');
         }
@@ -88,17 +88,6 @@ try {
         }
         $snapshot['chart'] = in_array($_POST['chart'] ?? '', ['bars', 'trend'], true) ? $_POST['chart'] : 'none';
         $formattedExport = $intent === 'formatted';
-        if ($intent === 'export') {
-            writeAuditEvent($db, $account, 'report.downloaded', ['Report' => REPORT_TITLES[$type]]);
-            header('Content-Type: text/csv; charset=UTF-8');
-            header('Content-Disposition: attachment; filename="' . $type . '.csv"');
-            $stream = fopen('php://output', 'wb');
-            fwrite($stream, "\xEF\xBB\xBF");
-            writeReportCsv($stream, [$snapshot['columns']]);
-            writeReportCsv($stream, $snapshot['rows']);
-            fclose($stream);
-            exit;
-        }
         if ($intent === 'save' && !isset($_POST['preview_page'])) {
             $db->beginTransaction();
             $insert = $db->prepare('INSERT INTO report_archive (report_type, generated_by, generated_at, payload)
@@ -157,23 +146,6 @@ try {
         }
         $title = REPORT_TITLES[$selected['report_type']];
         $previewQuery = 'id=' . $id;
-        $downloadUrl = 'report-archive?' . $previewQuery . '&download=1';
-        if (isset($_GET['download'])) {
-            try {
-                $columns = reportExportColumns($_GET['columns'] ?? null, count($snapshot['columns']));
-            } catch (InvalidArgumentException $error) {
-                stopRequest(400, $error->getMessage());
-            }
-            writeAuditEvent($db, $account, 'report.downloaded', ['Report' => $title, 'Archive ID' => $id]);
-            header('Content-Type: text/csv; charset=utf-8');
-            header('Content-Disposition: attachment; filename="scholarhub-report-' . $id . '.csv"');
-            $stream = fopen('php://output', 'wb');
-            fwrite($stream, "\xEF\xBB\xBF");
-            writeReportCsv($stream, [$snapshot['columns']], $columns);
-            writeReportCsv($stream, $snapshot['rows'], $columns);
-            fclose($stream);
-            exit;
-        }
     } elseif ($method === 'GET' && isset($_GET['preview'])) {
         $type = $_GET['preview'];
         if (!is_string($type) || !in_array($type, $activeTypes, true)) {
@@ -186,11 +158,10 @@ try {
         $snapshot = buildReportSnapshot($type, $reportRecords, $audit, '', '');
         $title = $reportTitles[$type];
         $previewQuery = 'preview=' . rawurlencode($type);
-        $downloadUrl = 'records?report=' . rawurlencode($type);
     }
     if ($formattedExport && $snapshot === null) stopRequest(400, 'Choose a report to download.');
     if ($formattedExport) {
-        writeAuditEvent($db, $account, 'report.downloaded', ['Report' => $title, 'Format' => 'Formatted HTML']);
+        writeAuditEvent($db, $account, 'report.downloaded', ['Report' => $title, 'Format' => 'Excel']);
         header('Content-Type: application/json; charset=UTF-8');
         echo json_encode([
             'filename' => 'scholarhub-' . ($selected['report_type'] ?? $type) . '.xlsx',
@@ -376,22 +347,14 @@ require __DIR__ . '/config.php';
                     <?php elseif ($isDraft): ?>
                         <p class="mt-1 text-sm text-slate-600">Unsaved preview. Saving or exporting uses the current builder settings.</p>
                     <?php else: ?>
-                        <p class="mt-1 text-sm text-slate-600">Live preview. The CSV uses the latest data at download time.</p>
+                        <p class="mt-1 text-sm text-slate-600">Live preview. The Excel download uses the latest data at download time.</p>
                     <?php endif; ?>
                     <p class="text-sm text-slate-600"><?= reportText($snapshot['year'] ?: 'All school years') ?> · <?= reportText($snapshot['semester'] ?: 'All semesters') ?> · <?= reportText(($snapshot['college'] ?? '') ?: 'All colleges') ?> · <?= count($snapshot['rows']) ?> rows</p>
                 </div>
                 <?php if (!$selected): ?>
                     <button type="submit" form="report-builder" name="intent" value="formatted" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download Excel (.xlsx)</button>
                 <?php else: ?>
-                    <a data-report-excel href="?<?= reportText($previewQuery . '&format=formatted') ?>" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download Excel (.xlsx)</a>
-                <?php endif; ?>
-                <?php if (!$selected): ?>
-                    <button type="submit" form="report-builder" name="intent" value="export" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Export CSV</button>
-                <?php else: ?>
-                <button type="button" data-export-url="<?= reportText($downloadUrl) ?>" data-export-title="<?= reportText($title) ?>"
-                    data-export-fields="<?= reportText(json_encode($snapshot['columns'], JSON_THROW_ON_ERROR)) ?>"
-                    data-export-summary="<?= reportText(($snapshot['year'] ?: 'All school years') . ' · ' . ($snapshot['semester'] ?: 'All semesters') . ' · ' . count($snapshot['rows']) . ' rows in preview') ?>"
-                    class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark">Export CSV</button>
+                    <a data-report-excel data-fields="<?= reportText(json_encode($snapshot['columns'], JSON_THROW_ON_ERROR)) ?>" href="?<?= reportText($previewQuery . '&format=formatted') ?>" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download Excel (.xlsx)</a>
                 <?php endif; ?>
             </div>
             <?php endif; ?>
@@ -621,13 +584,13 @@ liveReport.addEventListener("click", event => {
 });
 updateReportControls();
 if (!liveReport.querySelector("#report-preview")) refreshPreview();
-async function downloadReportExcel(url, options) {
+async function downloadReportExcel(url, options, columns) {
     previewStatus.textContent = "Preparing Excel file?";
     try {
         const response = await fetch(url, options);
         if (!response.ok) throw new Error();
         const {filename, rows} = await response.json();
-        const file = buildRosterWorkbook(rows, "ScholarHub Report");
+        const file = buildRosterWorkbook(columns ? rows.map(row => columns.map(index => row[index])) : rows, "ScholarHub Report");
         const link = document.createElement("a");
         link.href = URL.createObjectURL(file);
         link.download = filename;
@@ -649,7 +612,11 @@ liveReport.addEventListener("click", event => {
     const link = event.target.closest("[data-report-excel]");
     if (!link) return;
     event.preventDefault();
-    downloadReportExcel(link.href);
+    openExportDialog({
+        title: "saved report", summary: "Choose columns for the workbook.",
+        fields: JSON.parse(link.dataset.fields), format: "Excel (.xlsx)",
+        download(columns) { downloadReportExcel(link.href, undefined, columns); }
+    });
 });
 bindWorkspaceControls();
 </script>

@@ -204,26 +204,20 @@ function exportScholarshipUsage() {
         title: name + " student roster",
         summary: `${students.length} matching rows across all pages. Your report filters and roster search are included.`,
         fields,
-        formats: [["xlsx", "Excel (.xlsx)"], ["csv", "CSV (.csv)"]],
-        download(columns, format) {
+        format: "Excel (.xlsx)",
+        download(columns) {
             const rows = [fields, ...students.map(row => [name, row.id, row.name, row.course, row.year, row.semester, row.status])];
-            downloadScholarshipRoster(rows.map(row => columns.map(index => row[index])), format);
+            downloadScholarshipRoster(rows.map(row => columns.map(index => row[index])));
         }
     });
 }
 
-function downloadScholarshipRoster(rows, format, filename = "scholarship-students") {
-    const csv = () => rows.map(row => row.map(value => {
-        let cell = String(value);
-        if (typeof value === "string" && /^(?:\s*[=+@-]|[\t\r\n])/.test(cell)) cell = "'" + cell;
-        return '"' + cell.replaceAll('"', '""') + '"';
-    }).join(",")).join("\r\n");
-    const file = format === "xlsx" ? buildRosterWorkbook(rows)
-        : new Blob(["\uFEFF", csv()], {type: "text/csv;charset=utf-8"});
+function downloadScholarshipRoster(rows, filename = "scholarship-students") {
+    const file = buildRosterWorkbook(rows);
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
-    link.download = filename + (format === "xlsx" ? ".xlsx" : ".csv");
+    link.download = filename + ".xlsx";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -239,6 +233,21 @@ function renderScholarshipUsageDetails(usageEntries = scholarshipUsageEntries(ge
     const categories = [...new Set(usageEntries.map(([name]) => categoryOf(name)))].sort((a, b) => a.localeCompare(b));
     const category = updateSelectOptions("scholarshipUsageCategory", "All categories", categories);
     const matches = usageEntries.filter(([name]) => (!category || categoryOf(name) === category) && name.toLowerCase().includes(query));
+    const exportButton = document.getElementById("exportUsageSummary");
+    exportButton.disabled = !matches.length;
+    exportButton.onclick = () => {
+        const fields = ["Scholarship", "Category", "Availments"];
+        const rows = matches.map(([name, count]) => [name, categoryOf(name), count]);
+        openExportDialog({
+            title: "scholarship usage summary",
+            summary: matches.length + " scholarships matching your filters.",
+            fields,
+            format: "Excel (.xlsx)",
+            download(columns) {
+                downloadScholarshipRoster([fields, ...rows].map(row => columns.map(index => row[index])), "scholarship-usage");
+            }
+        });
+    };
     const usagePage = tablePage("scholarshipUsagePagination", matches, [...filters, query, category], renderScholarshipUsageDetails);
     document.getElementById("scholarshipAnalytics").innerHTML = usagePage.length ? usagePage.map(([name, count]) => `
         <button type="button" data-click="openScholarshipUsage" data-scholarship-name="${escapeHtml(name)}" aria-haspopup="dialog"

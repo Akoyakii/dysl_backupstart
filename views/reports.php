@@ -50,7 +50,7 @@ foreach (ACTIVE_REPORT_GROUPS as $heading => $links): ?>
     <div id="departmentTrendPlot" class="relative mt-4 h-64" hidden><canvas id="departmentTrendChart"></canvas></div>
 </div>
 <div class="min-w-0 rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
-    <h2 class="font-bold">Scholarship Usage Details</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold">Scholarship Usage Details</h2><button type="button" id="exportUsageSummary" disabled class="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50">Export Excel</button></div>
     <div class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
         <input id="scholarshipUsageDetailsSearch" type="search" aria-label="Search scholarship usage" data-input="renderScholarshipUsageDetails"
             placeholder="Search scholarships by name" class="w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
@@ -76,7 +76,7 @@ foreach (ACTIVE_REPORT_GROUPS as $heading => $links): ?>
         <input id="scholarshipUsageSearch" type="search" autofocus aria-label="Search roster" data-input="renderScholarshipUsageRoster"
             placeholder="Search name, student ID, course, or status" class="min-w-0 flex-auto rounded-lg border px-3 py-2 text-sm dark:border-slate-700">
         <button type="button" id="exportScholarshipUsage" data-click="exportScholarshipUsage" disabled
-            class="rounded-lg bg-dyci-blue px-3 py-2 text-sm font-semibold text-white hover:bg-dyci-blueDark disabled:opacity-50">Export CSV</button>
+            class="rounded-lg bg-dyci-blue px-3 py-2 text-sm font-semibold text-white hover:bg-dyci-blueDark disabled:opacity-50">Export Excel</button>
     </div>
     <div id="scholarshipUsageRosterScroll" tabindex="0" aria-label="Scholarship students" class="scholar-form-scroll max-h-[60dvh] overflow-auto">
         <table class="w-full text-left text-sm">

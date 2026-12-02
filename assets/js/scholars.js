@@ -436,11 +436,11 @@ function exportStudentRecords(matches, historyById) {
         title: "student records",
         summary: `${matches.length} matching records across all pages.`,
         fields: labels,
-        formats: [["xlsx", "Excel (.xlsx)"], ["csv", "CSV (.csv)"]],
-        download(columns, format) {
+        format: "Excel (.xlsx)",
+        download(columns) {
             const selected = columns.map(index => labels[index]);
             const rows = matches.map(entry => selected.map(label => fields[label](entry) ?? ""));
-            downloadScholarshipRoster([selected, ...rows], format, "student-records");
+            downloadScholarshipRoster([selected, ...rows], "student-records");
         }
     });
 }

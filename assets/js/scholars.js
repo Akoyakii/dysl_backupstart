@@ -2,6 +2,19 @@ function normalizeSchoolYear(year) {
     return (year || "").trim().replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, "$1–$2");
 }
 
+function formatScholarEmail(value) {
+    const email = String(value || "").trim();
+    const at = email.lastIndexOf("@");
+    return at < 0 ? email : email.slice(0, at + 1) + email.slice(at + 1).toLowerCase();
+}
+
+function formatScholarPhone(value) {
+    const phone = String(value || "").trim();
+    const compact = phone.replace(/[\s().-]/g, "");
+    const match = compact.match(/^(?:0|\+?63)(9\d{2})(\d{3})(\d{4})$/);
+    return match ? `+63 ${match[1]} ${match[2]} ${match[3]}` : phone;
+}
+
 function displayScholarName(name) {
     const parts = String(name || "").split(",");
     if (parts.length < 2) return String(name || "—");
@@ -201,8 +214,8 @@ function openViewModal(id) {
     document.getElementById("viewMiddleName").textContent = firstAndMiddle.slice(1).join(" ") || "—";
     document.getElementById("viewLastName").textContent = nameParts[0]?.trim() || "—";
     document.getElementById("viewId").textContent = student.id;
-    document.getElementById("viewEmail")?.replaceChildren(document.createTextNode(student.email || "—"));
-    document.getElementById("viewPhone")?.replaceChildren(document.createTextNode(student.phone || "—"));
+    document.getElementById("viewEmail")?.replaceChildren(document.createTextNode(formatScholarEmail(student.email) || "—"));
+    document.getElementById("viewPhone")?.replaceChildren(document.createTextNode(formatScholarPhone(student.phone) || "—"));
     document.getElementById("viewAddress")?.replaceChildren(document.createTextNode(student.address || "—"));
     document.getElementById("viewCourse").textContent = student.course + (student.program ? ` (${student.program})` : "");
     document.getElementById("viewEnrollmentStatus").textContent = student.enrollmentStatus || "Not recorded";
@@ -281,7 +294,10 @@ async function saveViewEdit() {
     const student = scholars.find(item => item.id === id);
     if (!student) return;
     const value = field => document.querySelector(`[data-view-edit-field="${field}"]`)?.value.trim() || "";
-    const first = value("viewFirstName"), middle = value("viewMiddleName"), last = value("viewLastName"), newId = value("viewId"), email = value("viewEmail"), phone = value("viewPhone"), address = value("viewAddress");
+    const first = value("viewFirstName"), middle = value("viewMiddleName"), last = value("viewLastName"), newId = value("viewId");
+    const email = formatScholarEmail(value("viewEmail"));
+    const phone = formatScholarPhone(value("viewPhone"));
+    const address = value("viewAddress");
     const enrollmentStatus = value("viewEnrollmentStatus");
     if (email && !document.querySelector('[data-view-edit-field="viewEmail"]').checkValidity()) { showToast("Enter a valid email address."); return; }
     if (!first || !last || !/^\d{4}-\d{5}$/.test(newId)) { showToast("Enter a valid name and student ID."); return; }

@@ -58,21 +58,27 @@ function renderScholars(){
         if (!historyById.has(record.id)) historyById.set(record.id, []);
         historyById.get(record.id).push(record);
     }
-    function reviewReason(student) {
+    const settings = window._systemSettings || {};
+    const calendarYear = Number(new Intl.DateTimeFormat("en", {year: "numeric", timeZone: "Asia/Manila"}).format(new Date()));
+    const activeYear = normalizeSchoolYear(settings.activeSchoolYear || `${calendarYear}-${calendarYear + 1}`);
+    const activeSemester = settings.activeSemester || "1st Semester";
+    const isActiveTerm = (year, semester) => normalizeSchoolYear(year) === activeYear && semester === activeSemester;
+    function reviewReason(student, {year, semester}) {
+        const verified = student.verifiedEnrollment;
+        if (!isActiveTerm(year, semester)) {
+            return verified && isActiveTerm(verified.year, verified.semester) ? "Review semester scholarships" : "";
+        }
         if (student.enrollmentStatus === "Not enrolled") return "Not enrolled";
         if (student.status === "Pending") return "Pending scholarship decision";
         if (!scholarshipNames(student).length) return "Scholarship review needed";
-        const verified = student.verifiedEnrollment;
-        if (verified && (normalizeSchoolYear(verified.year) !== normalizeSchoolYear(student.period) ||
-            verified.semester !== student.semester)) return "Review semester scholarships";
         return "";
     }
-    const entries = scholars.map(scholar => ({
-        scholar,
-        review: reviewReason(scholar),
-        ...scholarPeriod(scholar, historyById.get(scholar.id) || []),
+    const entries = scholars.map(scholar => {
+        const period = scholarPeriod(scholar, historyById.get(scholar.id) || []);
+        return {scholar, ...period, review: reviewReason(scholar, period),
         department: (scholar.course || "").replace(/\s*[·•–—-]\s*\d+(?:st|nd|rd|th)\s+Year$/i, "").trim()
-    }));
+        };
+    });
     const years = [...new Set(entries.map(entry => entry.year).filter(Boolean))].sort().reverse();
     const departments = [...new Set(entries.map(entry => entry.department).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     updateSelectOptions("scholarYear", "All school years", years);

@@ -64,6 +64,10 @@ function readRecords(PDO $db, bool $includeActivities = true): array
     foreach ($db->query($query . ' ORDER BY record_id DESC') as $row) {
         $record = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
         if (is_string($record['course'] ?? null)) $record['course'] = normalizeCourseYearLabel($record['course']);
+        if (in_array($row['kind'], ['scholars', 'discountHistory'], true) && ($record['status'] ?? '') === 'Pending') {
+            $names = $record[$row['kind'] === 'scholars' ? 'scholarship' : 'scholarships'] ?? [];
+            if ($names && !hasTesOrTdp($names)) $record['status'] = 'Approved';
+        }
         $records[$row['kind']][] = $record;
     }
     return $records;
@@ -375,6 +379,11 @@ function decidePendingScholar(PDO $db, array $request): array
     $scholar['updated'] = gmdate('Y-m-d H:i') . ' UTC';
     $update = $db->prepare("UPDATE records SET payload = ? WHERE kind = 'scholars' AND student_id = ?");
     $update->execute([json_encode($scholar, JSON_THROW_ON_ERROR), $id]);
+    $saveHistory = $db->prepare("UPDATE records SET payload = ? WHERE record_id = ?");
+    updateScholarDiscountHistory($db, $saveHistory, $scholar, true);
+    $assignment = $db->prepare("UPDATE scholarship_assignments SET status = 'Approved', updated_at = UTC_TIMESTAMP()
+        WHERE student_id = ? AND school_year = ? AND semester = ? AND scholarship IN ('TES', 'TDP') AND status = 'Pending'");
+    $assignment->execute([$id, canonicalReportYear($scholar['period'] ?? ''), $scholar['semester'] ?? '']);
     return ['reference' => $id, 'before' => ['Status' => 'Pending'], 'after' => ['Status' => $status]];
 }
 
@@ -664,7 +673,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
     ];
 }
 
-function updateScholarDiscountHistory(PDO $db, PDOStatement $save, array $scholar): void
+function updateScholarDiscountHistory(PDO $db, PDOStatement $save, array $scholar, bool $approveGrant = false): void
 {
     $history = $db->prepare("SELECT record_id, payload FROM records WHERE kind = 'discountHistory'
         AND BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.id')) = ? FOR UPDATE");
@@ -684,7 +693,15 @@ function updateScholarDiscountHistory(PDO $db, PDOStatement $save, array $schola
         throw new DomainException('This student has more than one matching school period. The assignments were not changed.');
     }
     foreach ($matching as $recordId => $payload) {
-        $payload['scholarships'] = $scholar['scholarship'];
+        if ($approveGrant) {
+            foreach (array_intersect(['TES', 'TDP'], $payload['scholarships'] ?? []) as $grant) {
+                if (!in_array($grant, $scholar['scholarship'], true)) continue;
+                $payload['status'] = 'Approved';
+                $payload['awardDetails'][$grant]['status'] = 'Approved';
+            }
+        } else {
+            $payload['scholarships'] = $scholar['scholarship'];
+        }
         $save->execute([json_encode($payload, JSON_THROW_ON_ERROR), $recordId]);
     }
     if (!$matching) {

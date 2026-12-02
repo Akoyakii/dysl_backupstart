@@ -236,12 +236,6 @@ function openViewModal(id) {
     if (editButton) { editButton.dataset.studentId = student.id; editButton.classList.remove("hidden"); }
     const editActions = document.getElementById("viewEditActions");
     if (editActions) { editActions.classList.add("hidden"); editActions.classList.remove("flex"); }
-    const decision = document.getElementById("scholarDecision");
-    if (decision) {
-        decision.dataset.studentId = student.id;
-        decision.classList.toggle("hidden", student.status !== "Pending");
-        decision.classList.toggle("flex", student.status === "Pending");
-    }
     modal.classList.remove("hidden");
     modal.classList.add("flex");
 }
@@ -333,6 +327,13 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         return source?.awardDetails?.[name]?.status || source?.status ||
             (isCurrent && scholarshipNames(student).includes(name) ? student.status : "Status not recorded");
     };
+    const decision = document.getElementById("scholarDecision");
+    if (decision) {
+        decision.dataset.studentId = student.id;
+        const pendingGrant = scholarshipNames(student).find(name => ["TES", "TDP"].includes(name));
+        decision.classList.toggle("hidden", !(isCurrent && pendingGrant && student.status === "Pending"));
+        decision.querySelector("button").textContent = pendingGrant ? "Approve " + pendingGrant : "Approve external scholarship";
+    }
     const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry]));
     const awards = names.map(name => {
         const first = history.filter(row => row.year && row.semester && row.scholarships?.includes(name))
@@ -510,7 +511,7 @@ async function decideScholar(status) {
         await requestRecords({action: "decide-scholar", id, status}, student && {...student, status});
         if (!document.getElementById("viewModal").classList.contains("hidden") &&
             controls.dataset.studentId === id) openViewModal(id);
-        showToast(status === "Approved" ? "Scholar approved." : "Scholar marked not approved.");
+        showToast("External scholarship approved.");
     } catch (error) {
         showToast(error.message);
     } finally {

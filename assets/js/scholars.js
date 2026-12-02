@@ -270,7 +270,22 @@ function editViewScholar() {
     const fields = {viewFirstName: given.shift() || "", viewMiddleName: given.join(" "), viewLastName: (nameParts[0] || "").trim(), viewId: student.id, viewEmail: student.email || "", viewPhone: student.phone || "", viewAddress: student.address || ""};
     Object.entries(fields).forEach(([elementId, value]) => {
         const element = document.getElementById(elementId);
-        if (element) element.innerHTML = `<input type="${elementId === "viewEmail" ? "email" : elementId === "viewPhone" ? "tel" : "text"}" aria-label="${element.previousElementSibling.textContent}" data-view-edit-field="${elementId}" value="${escapeHtml(value)}" class="w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800">`;
+        if (!element) return;
+        element.innerHTML = `<input type="${elementId === "viewEmail" ? "email" : elementId === "viewPhone" ? "tel" : "text"}" aria-label="${element.previousElementSibling.textContent}" data-view-edit-field="${elementId}" value="${escapeHtml(value)}" class="w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800">`;
+        const input = element.firstElementChild;
+        if (elementId === "viewId") {
+            input.inputMode = "numeric";
+            input.addEventListener("input", () => formatStudentId(input, false));
+        }
+        const format = {viewEmail: formatScholarEmail, viewPhone: formatScholarPhone}[elementId];
+        if (format) {
+            input.value = format(input.value);
+            input.addEventListener("input", event => {
+                if (event.isComposing || event.inputType?.startsWith("delete")) return;
+                const formatted = format(input.value);
+                if (formatted !== input.value) input.value = formatted;
+            });
+        }
     });
     const select = document.createElement("select");
     select.dataset.viewEditField = "viewEnrollmentStatus";

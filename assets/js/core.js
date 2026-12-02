@@ -152,16 +152,19 @@ async function importScholarSpreadsheet(event) {
     }
 }
 
-function formatStudentId(input) {
+function formatStudentId(input, updateAddForm = true) {
     const beforeCaret = input.value.slice(0, input.selectionStart).replace(/[^0-9]/g, "").length;
     const digits = input.value.replace(/[^0-9]/g, "").slice(0, 9);
     const formatted = digits.length > 4 ? digits.slice(0, 4) + "-" + digits.slice(4) : digits;
-    if (formatted === input.value) { checkStudentIdDuplicate(input); updateYearLevelFromStudentId(input.value); return; }
-    input.value = formatted;
-    const caret = Math.min(formatted.length, beforeCaret + (beforeCaret > 4 ? 1 : 0));
-    input.setSelectionRange(caret, caret);
-    checkStudentIdDuplicate(input);
-    updateYearLevelFromStudentId(input.value);
+    if (formatted !== input.value) {
+        input.value = formatted;
+        const caret = Math.min(formatted.length, beforeCaret + (beforeCaret > 4 ? 1 : 0));
+        input.setSelectionRange(caret, caret);
+    }
+    if (updateAddForm) {
+        checkStudentIdDuplicate(input);
+        updateYearLevelFromStudentId(input.value);
+    }
 }
 
 function checkStudentIdDuplicate(input) {

@@ -566,6 +566,12 @@ function saveSystemSettings(PDO $db, array $input): array
     foreach ($values as $key => $val) {
         $stmt->execute([$key, $val]);
     }
+    $automaticYear = currentSchoolYear();
+    if ($before['activeSemester'] !== $semester ||
+        ($before['activeSchoolYear'] ?: $automaticYear) !== ($year ?: $automaticYear)) {
+        $db->exec("UPDATE records SET payload = JSON_SET(JSON_REMOVE(payload, '$.verifiedEnrollment'),
+            '$.enrollmentStatus', 'Not enrolled') WHERE kind = 'scholars'");
+    }
     return ['before' => $before, 'after' => $values];
 }
 

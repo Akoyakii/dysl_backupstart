@@ -58,8 +58,18 @@ function renderScholars(){
         if (!historyById.has(record.id)) historyById.set(record.id, []);
         historyById.get(record.id).push(record);
     }
+    function reviewReason(student) {
+        if (student.enrollmentStatus === "Not enrolled") return "Not enrolled";
+        if (student.status === "Pending") return "Pending scholarship decision";
+        if (!scholarshipNames(student).length) return "Scholarship review needed";
+        const verified = student.verifiedEnrollment;
+        if (verified && (normalizeSchoolYear(verified.year) !== normalizeSchoolYear(student.period) ||
+            verified.semester !== student.semester)) return "Review semester scholarships";
+        return "";
+    }
     const entries = scholars.map(scholar => ({
         scholar,
+        review: reviewReason(scholar),
         ...scholarPeriod(scholar, historyById.get(scholar.id) || []),
         department: (scholar.course || "").replace(/\s*[·•–—-]\s*\d+(?:st|nd|rd|th)\s+Year$/i, "").trim()
     }));
@@ -96,6 +106,7 @@ function renderScholars(){
     );
     const sortValue = entry => ({name: entry.scholar.name, id: entry.scholar.id, updated: entry.scholar.updated, year: entry.year, status: entry.scholar.status}[sort] || "");
     matches.sort((a, b) => {
+        if (Boolean(a.review) !== Boolean(b.review)) return a.review ? -1 : 1;
         const left = String(sortValue(a) || "").toLowerCase(), right = String(sortValue(b) || "").toLowerCase();
         const result = left.localeCompare(right, undefined, {numeric: true});
         return order === "desc" ? -result : result;
@@ -110,11 +121,11 @@ function renderScholars(){
     const count = document.getElementById("scholarMatchCount");
     count.hidden = !document.getElementById("scholarPagination").hidden;
     count.textContent = `Showing ${page.length} of ${matches.length} matching records`;
-    document.getElementById("scholarRows").innerHTML = page.map(({scholar: s, year, semester}) => {
+    document.getElementById("scholarRows").innerHTML = page.map(({scholar: s, year, semester, review}) => {
         let names = scholarshipNames(s);
         
-        return `<tr class="border-t dark:border-slate-800">
-            <td class="px-5 py-4"><b>${escapeHtml(displayScholarName(s.name))}</b><div class="text-xs tabular-nums text-slate-600 dark:text-slate-400">${escapeHtml(s.id)}</div></td>
+        return `<tr class="border-t dark:border-slate-800 ${review ? "bg-amber-50 dark:bg-amber-950/40" : ""}">
+            <td class="px-5 py-4"><b>${escapeHtml(displayScholarName(s.name))}</b><div class="text-xs tabular-nums text-slate-600 dark:text-slate-400">${escapeHtml(s.id)}</div>${review ? `<small class="inline-block rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">${escapeHtml(review)}</small>` : ""}</td>
             <td class="px-5 py-4">${escapeHtml(s.course)}${s.program ? ` <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">${escapeHtml(s.program)}</span>` : ""}<div class="mt-1 text-xs text-slate-600 dark:text-slate-300">${escapeHtml([year, semester].filter(Boolean).join(" · ") || "School period not recorded")}</div></td>
             <td class="px-5 py-4"><div class="flex flex-wrap gap-1.5">${names.map(n => `<span class="rounded-full bg-dyci-blue/10 px-2 py-1 text-xs font-bold text-dyci-blue dark:bg-dyci-blue/30 dark:text-blue-300">${escapeHtml(n)}</span>`).join("")}</div></td>
             <td class="px-5 py-4">${scholarStatus(s.status)}</td>

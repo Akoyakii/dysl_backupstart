@@ -677,21 +677,34 @@ function renderRenewalStudentMatches() {
     renderImportedRenewalReview(search.form, enrolled);
     const query = search.value.trim().toLowerCase();
     output.replaceChildren();
-    if (query.length < 2) return;
+    if (query.length === 1) return;
     const idQuery = /^\d{1,4}(?:[\s-]*[\dx*]*)?$/i.test(query);
     const idPrefix = query.replace(/[\s-]/g, "").replace(/[x*]+$/i, "");
     const normalizeName = name => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const words = normalizeName(query).split(/[\s,]+/).filter(Boolean);
-    if (!idQuery && !words.length) return;
     const matches = scholars.filter(student => !enrolled.has(student.id) && (idQuery
         ? String(student.id).replace(/-/g, "").startsWith(idPrefix)
         : words.every(word => normalizeName(student.name).includes(word))));
-    const selected = new Set(search.form.elements.namedItem("students").value.split(/\r?\n/).map(id => id.trim()));
+    const ids = search.form.elements.namedItem("students");
+    const selected = new Set(ids.value.split(/\r?\n/).map(id => id.trim()).filter(Boolean));
+    const eligible = matches.filter(student => /^\d{4}-\d{5}$/.test(student.id) && !selected.has(student.id));
+    const batch = eligible.slice(0, Math.max(0, 500 - selected.size));
+    const bulk = document.createElement("button");
+    bulk.type = "button";
+    bulk.className = "rounded-lg border px-3 py-2 font-semibold disabled:opacity-60 dark:border-slate-700";
+    bulk.disabled = !batch.length;
+    bulk.textContent = `Add ${batch.length} ${query ? "matching" : "eligible"} students`;
+    bulk.addEventListener("click", () => {
+        ids.value = [...selected, ...batch.map(student => student.id)].join("\n");
+        renderRenewalStudentMatches();
+        document.getElementById("renewalStudentSearch").focus();
+    });
+    output.append(bulk);
     const summary = document.createElement("p");
     summary.className = "text-xs text-slate-500";
-    summary.textContent = matches.length > 25 ? `Showing 25 of ${matches.length} matches. Type more to narrow the search.`
-        : matches.length ? `${matches.length} matching student(s)` : "No matching students.";
+    summary.textContent = `${selected.size} of 500 selected. ${eligible.length} eligible students available to add.`;
     output.append(summary);
+    if (!query) return;
     for (const student of matches.slice(0, 25)) {
         const button = document.createElement("button");
         button.type = "button";
@@ -757,6 +770,10 @@ async function submitEnrollmentRenewals(event) {
     if (button.disabled) return;
     const data = new FormData(form);
     const studentIds = String(data.get("students") || "").trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (studentIds.length > 500) {
+        showToast("Select up to 500 students per batch.");
+        return;
+    }
     const enrolled = enrolledRenewalIds(form);
     const duplicates = studentIds.filter(id => enrolled.has(id));
     if (duplicates.length) {

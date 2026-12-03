@@ -217,6 +217,10 @@ $heroSlides = [$heroSlides[0]];
 <!DOCTYPE html>
 <html class="h-full" lang="en">
 <head>
+    <link rel="icon" type="image/png" href="<?= e($config['logo_path']) ?>"/>
+	<link rel="shortcut icon" type="image/png" href="<?= e($config['logo_path']) ?>"/>
+	<link rel="apple-touch-icon" href="<?= e($config['logo_path']) ?>"/>
+
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title><?= e($config['brand_short']) ?> Portal | <?= e($config['brand_name']) ?></title>
@@ -282,6 +286,11 @@ $heroSlides = [$heroSlides[0]];
         .hero-photo-overlay { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.42) 48%, rgba(255,255,255,.2) 100%); }
         .hero-carousel__content { position: relative; z-index: 1; }
         @media (max-width: 1023px) { .hero-photo-slide.is-active { opacity: .52; } }
+        .password-strength-fill { width: 0; transition: width .2s ease, background-color .2s ease; }
+        .password-strength[data-strength="weak"] .password-strength-fill { background-color: #ef4444; }
+        .password-strength[data-strength="fair"] .password-strength-fill { background-color: #f59e0b; }
+        .password-strength[data-strength="good"] .password-strength-fill { background-color: #eab308; }
+        .password-strength[data-strength="strong"] .password-strength-fill { background-color: #22c55e; }
         @keyframes heroSlideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .hero-slide { animation: none; } }
     </style>
@@ -310,8 +319,8 @@ $heroSlides = [$heroSlides[0]];
 -->
 
 <header class="relative z-20 w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md" data-purpose="top-navigation">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
-        <div>
+    <div class="max-w-7xl mx-auto min-h-20 px-4 py-3 sm:px-6 lg:px-8 flex flex-col items-start justify-center gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div class="min-w-0">
             <span class="block text-xs uppercase font-cinzel tracking-wider text-dyci-goldInk font-bold"><?= e($config['brand_name']) ?></span>
             <span class="block text-xs text-slate-500 tracking-tight font-medium">Institutional Portal &bull; <?= e($config['location']) ?></span>
         </div>
@@ -323,7 +332,7 @@ $heroSlides = [$heroSlides[0]];
 </header>
 
 <main class="relative z-10 flex-grow flex items-start justify-center py-6 sm:py-8 lg:items-center lg:py-12 px-4 sm:px-6 lg:px-8" data-purpose="portal-hero-container">
-    <div class="max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+    <div class="max-w-7xl w-full min-w-0 mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
         <section class="hero-carousel relative lg:col-span-7 flex flex-col justify-center text-left" data-purpose="hero-brand-section" aria-label="DYCI introduction">
             <div class="hero-photo-carousel" data-hero-photo-carousel aria-hidden="true">
                 <?php foreach ($heroPhotos as $index => $photo): ?>
@@ -336,12 +345,12 @@ $heroSlides = [$heroSlides[0]];
                 <?php foreach ($heroSlides as $index => $slide): ?>
                 <article class="hero-slide hero-slide--<?= e($slide['theme']) ?> <?= $index === 0 ? 'is-active' : '' ?>" data-hero-slide="<?= $index ?>" aria-hidden="<?= $index === 0 ? 'false' : 'true' ?>">
                     <?php if ($index === 0): ?>
-                    <div class="mb-7 flex items-center gap-5">
+                    <div class="mb-7 flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-5">
                         <div class="h-28 w-28 shrink-0 sm:h-36 sm:w-36">
                             <img alt="<?= e($config['brand_name']) ?> seal" class="h-full w-full object-contain drop-shadow-lg" src="<?= e($config['logo_path']) ?>"/>
                         </div>
-                        <div class="h-14 w-px bg-slate-200"></div>
-                        <div>
+                        <div class="hidden h-14 w-px bg-slate-200 sm:block"></div>
+                        <div class="min-w-0">
                             <p class="font-cinzel text-sm font-bold uppercase tracking-wide text-dyci-goldInk sm:text-base">Established 1950</p>
                             <p class="mt-1 text-sm text-slate-500 sm:text-base">Transformative Christian Education</p>
                         </div>
@@ -370,7 +379,7 @@ $heroSlides = [$heroSlides[0]];
         </section>
 
         <section class="lg:col-span-5 w-full" data-purpose="portal-login-card">
-            <div class="glass-portal-panel rounded-2xl p-8 sm:p-10 shadow-deepCard relative overflow-hidden w-full max-w-[440px] min-h-[500px] mx-auto lg:-translate-x-6 flex flex-col justify-center">
+            <div class="glass-portal-panel rounded-2xl p-5 sm:p-8 lg:p-10 shadow-deepCard relative w-full max-w-[440px] min-h-[500px] mx-auto lg:-translate-x-6 flex flex-col justify-center">
                 <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-dyci-gold via-yellow-400 to-dyci-gold/20"></div>
                 <div class="mb-8">
                     <h2 class="text-2xl font-serif font-bold text-slate-900 tracking-tight"><?= $signup ? 'Sign up' : ($activation ? 'Activate your account' : ($resetTemporary ? 'Set a new password' : 'Sign in')) ?></h2>
@@ -390,7 +399,7 @@ $heroSlides = [$heroSlides[0]];
                     <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                     <?php if (!$resetTemporary): ?>
                     <div>
-                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2" for="username"><?= $signup || $activation ? 'Gmail address' : 'Email address' ?></label>
+                        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-700" for="username"><?= $signup || $activation ? 'Gmail address' : 'Email address' ?></label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -404,10 +413,12 @@ $heroSlides = [$heroSlides[0]];
                     <?php endif; ?>
                     <?php if ($activation || $signup): ?>
                     <div>
-                        <button type="submit" name="action" value="send-code" formnovalidate class="whitespace-nowrap text-sm font-semibold text-dyci-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dyci-gold">Send verification code</button>
-                        <label class="mb-2 mt-4 block text-xs font-semibold uppercase tracking-wider text-slate-700" for="invitation">Email verification code</label>
-                        <input id="invitation" name="invitation" autocomplete="one-time-code" pattern="<?= $signup ? '[0-9]{6}' : '([0-9]{6}|[a-f0-9]{48})' ?>" maxlength="<?= $signup ? 6 : 48 ?>" required class="w-full rounded-lg border-slate-300">
-                        <p class="mt-2 text-sm text-slate-600"><?= $signup ? 'Enter the six-digit code from your email.' : 'Enter the six-digit email code or the manual invitation code from your administrator.' ?></p>
+                        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-700" for="invitation">Email verification code</label>
+                        <input id="invitation" name="invitation" autocomplete="one-time-code" <?= $signup ? 'inputmode="numeric" placeholder="Enter the six-digit code from your email."' : '' ?> pattern="<?= $signup ? '[0-9]{6}' : '([0-9]{6}|[a-f0-9]{48})' ?>" maxlength="<?= $signup ? 6 : 48 ?>" required class="w-full min-w-0 rounded-lg border-slate-300 py-3 <?= $signup ? 'text-center font-mono tracking-[0.35em] placeholder:text-left placeholder:font-sans placeholder:tracking-normal placeholder:text-xs' : 'text-sm' ?>">
+                        <div class="mt-2 flex flex-col items-start gap-2">
+                            <?php if (!$signup): ?><p class="text-sm text-slate-600">Enter the six-digit email code or the manual invitation code from your administrator.</p><?php endif; ?>
+                            <button type="submit" name="action" value="send-code" formnovalidate class="whitespace-nowrap text-sm font-semibold text-dyci-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dyci-gold">Send verification code</button>
+                        </div>
                     </div>
                     <?php endif; ?>
                     <div>
@@ -419,11 +430,20 @@ $heroSlides = [$heroSlides[0]];
                                 </svg>
                             </div>
                             <!-- id="password-input" added -->
-                            <input class="w-full pl-10 pr-16 py-3 bg-white border border-slate-300 focus:border-dyci-gold focus:ring-1 focus:ring-dyci-gold rounded-lg text-sm text-slate-900 placeholder-slate-400 transition" autocomplete="<?= $newPassword ? 'new-password' : 'current-password' ?>" maxlength="1024" id="password-input" name="password" placeholder="••••••••" <?= $newPassword ? 'minlength="' . MIN_NEW_PASSWORD_LENGTH . '" aria-describedby="password-requirements"' : '' ?> required type="password"/>
-                            
+                            <input class="w-full pl-10 pr-16 py-3 bg-white border border-slate-300 focus:border-dyci-gold focus:ring-1 focus:ring-dyci-gold rounded-lg text-sm text-slate-900 placeholder-slate-400 transition" autocomplete="<?= $newPassword ? 'new-password' : 'current-password' ?>" maxlength="1024" id="password-input" name="password" placeholder="••••••••" <?= $newPassword ? 'minlength="' . MIN_NEW_PASSWORD_LENGTH . '" aria-describedby="password-strength-feedback password-requirements"' : '' ?> required type="password"/>
+
                             <button type="button" data-password-toggle aria-controls="password-input" aria-label="Show password" class="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-dyci-blue hover:underline">Show</button>
                         </div>
                         <?php if ($newPassword): ?>
+                        <div id="password-strength-feedback" class="password-strength mt-3" data-strength="empty" data-password-strength aria-live="polite" role="status">
+                            <div class="mb-1 flex items-center justify-between gap-3 text-xs">
+                                <span class="font-semibold text-slate-600">Password strength</span>
+                                <span class="font-semibold text-slate-700" data-strength-label>Enter a password</span>
+                            </div>
+                            <div class="h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                                <div class="password-strength-fill h-full rounded-full" data-strength-fill></div>
+                            </div>
+                        </div>
                         <p id="password-requirements" class="mt-2 text-sm text-slate-600"><?= e(NEW_PASSWORD_REQUIREMENTS) ?></p>
                         <?php endif; ?>
                     </div>
@@ -458,7 +478,7 @@ $heroSlides = [$heroSlides[0]];
         <div>
             <span class="text-slate-700 font-medium"><?= e($config['brand_name']) ?></span> • Wakas, <?= e($config['location']) ?> •
         </div>
-        <div class="flex items-center space-x-4 text-[11px]">
+        <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px]">
             <a class="hover:text-slate-900 transition" href="#privacy">Data Privacy</a>
             <span>•</span>
             <a class="hover:text-slate-900 transition" href="#terms">Acceptable Use Policy</a>
@@ -470,6 +490,35 @@ $heroSlides = [$heroSlides[0]];
 
 <!-- SCRIPT FOR TOGGLE PASSWORD -->
 <script nonce="<?= cspNonce() ?>">
+    const signupPassword = document.getElementById('password-input');
+    const passwordStrength = document.querySelector('[data-password-strength]');
+    if (signupPassword && passwordStrength) {
+        const strengthLabel = passwordStrength.querySelector('[data-strength-label]');
+        const strengthFill = passwordStrength.querySelector('[data-strength-fill]');
+        signupPassword.addEventListener('input', () => {
+            const value = signupPassword.value;
+            if (!value) {
+                passwordStrength.dataset.strength = 'empty';
+                strengthLabel.textContent = 'Enter a password';
+                strengthFill.style.width = '0%';
+                return;
+            }
+
+            const checks = [
+                Array.from(value).length >= <?= MIN_NEW_PASSWORD_LENGTH ?>,
+                /[A-Z]/.test(value),
+                /[a-z]/.test(value),
+                /[0-9]/.test(value),
+                /[\p{P}\p{S}]/u.test(value)
+            ];
+            const score = checks.filter(Boolean).length;
+            const strength = !checks[0] || score <= 2 ? 'weak' : score === 3 ? 'fair' : score === 4 ? 'good' : 'strong';
+            passwordStrength.dataset.strength = strength;
+            strengthLabel.textContent = strength[0].toUpperCase() + strength.slice(1);
+            strengthFill.style.width = `${Math.max(1, score) * 20}%`;
+        });
+    }
+
     document.querySelectorAll("[data-password-toggle]").forEach(button => {
         const input = document.getElementById(button.getAttribute("aria-controls"));
         const field = input.id === "password-confirmation" ? "password confirmation" : "password";

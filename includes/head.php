@@ -2,7 +2,7 @@
     <?php $faviconHref = htmlspecialchars($config['logo_path'] ?? 'pics/logo.png', ENT_QUOTES, 'UTF-8'); ?>
 <link rel="icon" type="image/png" href="<?= $faviconHref ?>">
 <link rel="shortcut icon" type="image/png" href="<?= $faviconHref ?>">
-<link rel="apple-touch-icon" href="<?= $faviconHref ?>
+<link rel="apple-touch-icon" href="<?= $faviconHref ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DYSL | Scholarship Library</title>
 <script nonce="<?= cspNonce() ?>" src="https://cdn.tailwindcss.com/3.4.17"></script>

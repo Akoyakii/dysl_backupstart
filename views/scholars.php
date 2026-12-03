@@ -1,5 +1,5 @@
 <section id="scholars" class="view" hidden style="display:none">
-<div class="mb-6 flex flex-wrap items-end justify-between gap-4 border-b-2 border-dyci-gold pb-5"><h1 class="text-3xl font-black text-slate-900 dark:text-white">Student scholarship records</h1><div class="flex flex-wrap gap-2"><button type="button" id="exportStudentRecords" disabled class="rounded-xl border px-5 py-3 text-sm font-bold disabled:opacity-50">Export records</button><?php if ($canManageRecords): ?><button type="button" data-click="openModal" title="Create a student record and assign scholarships" class="rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Add scholar</button><?php endif; ?></div></div>
+<div class="mb-6 flex flex-col justify-between gap-4 border-b-2 border-dyci-gold pb-5 md:flex-row md:items-end"><div><p class="mb-2 text-xs font-black uppercase tracking-[.18em] text-dyci-blue dark:text-blue-300">Scholars &amp; discounts</p><h1 class="text-balance text-3xl font-black text-slate-900 dark:text-white">Student records</h1><p class="mt-1 text-sm text-slate-500">Search student profiles and manage their scholarships.</p></div><div class="flex flex-wrap gap-2"><button type="button" id="exportStudentRecords" disabled class="rounded-xl border px-5 py-3 text-sm font-bold disabled:opacity-50">Export records</button><?php if ($canManageRecords): ?><button type="button" data-click="openModal" title="Create a student record and assign scholarships" class="rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Add scholar</button><?php endif; ?></div></div>
 <div class="mb-5 rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
     <div class="flex flex-wrap items-end gap-3"><label for="search" class="min-w-0 flex-1 text-sm font-semibold">Search student records
     <input id="search" type="search" data-input="renderScholars" class="mt-1 w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800" placeholder="Name, student ID, course, or scholarship"></label><button type="button" data-click="openScholarFilters" class="rounded-xl border px-4 py-2 text-sm font-bold dark:border-slate-700">Filters</button></div>
@@ -32,16 +32,16 @@
 <div class="overflow-hidden rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="px-5 py-4">Student</th><th class="px-5 py-4">Course / Year</th><th class="px-5 py-4">Scholarship</th><th class="px-5 py-4">Status</th><th class="px-5 py-4">Updated</th><th class="px-5 py-4">Action</th></tr></thead><tbody id="scholarRows"></tbody></table></div><p id="scholarMatchCount" role="status" class="border-t px-5 py-3 text-sm tabular-nums text-slate-500 dark:border-slate-800" hidden></p><nav id="scholarPagination" aria-label="Student record pages" class="table-pagination" hidden></nav></div>
 
 <?php if ($canManageRecords): ?>
-<details id="semesterRenewalPanel" class="mt-6 scroll-mt-24 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+<details id="semesterRenewalPanel" class="mt-6 scroll-mt-24 overflow-hidden rounded-2xl border border-dyci-blue/20 bg-white dark:border-slate-800 dark:bg-slate-900">
     <summary class="flex cursor-pointer list-none items-center gap-4 border-l-4 border-dyci-gold px-5 py-4 font-bold text-dyci-blue hover:bg-blue-50/60 dark:text-blue-300 dark:hover:bg-slate-800">
-        <span>Enrollment and scholarship renewals</span>
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-dyci-blue text-lg text-white" aria-hidden="true">↻</span>
+        <span class="min-w-0 flex-1"><span class="block">Enrollment &amp; renewals</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Import a roster, assign scholarships, or review pending renewals.</span></span>
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>
-    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Confirm Regular enrollment for the active term. Open a selected student to review their scholarships and choose scholarships for the new term.</p>
-
-    <div class="mt-5 grid gap-5">
-<details class="mb-5 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-    <summary class="cursor-pointer font-bold text-dyci-blue dark:text-blue-300">Import a Scholar Master List (Excel or CSV)</summary>
+    <div class="grid gap-4 border-t p-4 sm:p-5">
+<details class="rounded-xl border bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40">
+    <summary class="cursor-pointer px-4 py-3 font-bold text-dyci-blue dark:text-blue-300">Import or update student profiles</summary>
+    <div class="border-t px-4 pb-4 dark:border-slate-700">
     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use the Scholar Master List CSV as your column template. The import reads the first sheet and adds new student IDs.</p>
     <form data-submit="importScholarSpreadsheet" enctype="multipart/form-data" method="post" class="mt-3 flex flex-wrap items-end gap-3">
         <label class="text-sm font-semibold">Excel workbook or CSV
@@ -49,10 +49,11 @@
         </label>
         <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2 text-sm font-bold text-white hover:bg-dyci-blueDark disabled:opacity-60">Import records</button>
     </form>
+    </div>
 </details>
         <?php if ($isAdmin): ?>
-        <section class="rounded-2xl border bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <h2 class="font-bold">Enroll students for the active term</h2>
+        <section class="rounded-xl border border-dyci-blue/15 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div class="mb-4 border-l-4 border-dyci-gold pl-3"><h2 class="font-bold text-dyci-blue dark:text-blue-300">Enroll students for a term</h2><p class="mt-1 text-xs text-slate-500">Choose the term, add enrolled students, then confirm.</p></div>
             <form data-submit="submitEnrollmentRenewals" class="mt-4 grid gap-3">
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label class="text-sm font-semibold">Roster school year
@@ -69,13 +70,13 @@
                     <span class="mt-1 block text-xs font-normal text-slate-500">Imports Regular enrollments for the selected term. Include first_name, last_name, department, and year_level to create new profiles.</span>
                 </label>
                 </details>
-                <fieldset class="space-y-2 rounded-xl border p-3 dark:border-slate-700">
-                    <legend class="px-1 text-sm font-bold">Imported students needing scholarships</legend>
-                    <p id="renewalImportReviewCount" class="text-sm text-slate-600 dark:text-slate-300" role="status"></p>
-                    <div id="renewalImportReview" class="max-h-64 space-y-2 overflow-y-auto"></div>
-                </fieldset>
-                <fieldset class="space-y-3 rounded-xl border p-3 dark:border-slate-700">
-                    <legend class="px-1 text-sm font-semibold">Select students manually</legend>
+                <details id="renewalImportReviewPanel" class="rounded-xl border bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800/50">
+                    <summary class="flex cursor-pointer items-center gap-2 px-3 py-3 text-sm font-bold"><span class="flex-1">Imported students needing scholarships</span></summary>
+                    <div class="space-y-2 border-t px-3 pb-3 pt-2 dark:border-slate-700"><p id="renewalImportReviewCount" class="text-sm text-slate-600 dark:text-slate-300" role="status"></p><div id="renewalImportReview" class="max-h-64 space-y-2 overflow-y-auto"></div></div>
+                </details>
+                <details class="rounded-xl border dark:border-slate-700">
+                    <summary class="cursor-pointer px-3 py-3 text-sm font-semibold">Select students manually</summary>
+                    <div class="space-y-3 border-t p-3 dark:border-slate-700">
                     <label class="block text-sm font-semibold">Search by name or student ID
                         <input id="renewalStudentSearch" type="search" data-input="renderRenewalStudentMatches"
                             placeholder="e.g. 2025-01xxx or Dela Cruz" class="mt-1 block w-full rounded-xl border px-3 py-2">
@@ -86,7 +87,8 @@
                     </label>
                     </details>
                     <div id="renewalStudentReview" class="grid gap-2"></div>
-                </fieldset>
+                    </div>
+                </details>
                 <details class="rounded-xl border p-3 dark:border-slate-700">
                     <summary class="cursor-pointer text-sm font-semibold">Batch scholarship settings</summary>
                     <label class="mt-3 block text-sm">Decision
@@ -100,15 +102,16 @@
                     </label>
                     <p class="mt-2 text-xs text-slate-500">Keep renews each student's own previous scholarships. Use selected scholarships applies the same set to every student you added manually. Individual scholarship choices override this setting.</p>
                 </details>
-                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required class="mt-1">I verified the export or confirmed that the manually selected students are enrolled as Regular for this term.</label>
-                <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Confirm enrollment and renew</button>
+                <label class="flex items-start gap-2 rounded-lg bg-blue-50 p-3 text-sm dark:bg-slate-800"><input type="checkbox" name="verified" required class="mt-1 accent-dyci-gold">I verified that these students are enrolled as Regular for this term.</label>
+                <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-dyci-blueDark disabled:opacity-60">Confirm enrollment and renew</button>
             </form>
             <div id="enrollmentRenewalResult" class="mt-3 text-sm" aria-live="polite"></div>
         </section>
         <?php endif; ?>
 
-        <section class="rounded-2xl border bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <h2 class="font-bold">Renewal queue</h2>
+        <details class="rounded-xl border dark:border-slate-800">
+            <summary class="flex cursor-pointer items-center gap-3 px-4 py-3"><span class="font-bold text-dyci-blue dark:text-blue-300">Renewal queue</span><span class="text-xs text-slate-500">Review pending scholarship renewals</span></summary>
+            <section class="border-t bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label class="text-xs font-semibold">Target year
                     <select id="renewalQueueYear" data-change="renderRenewalQueue" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"><option value="">All years</option></select>
@@ -134,7 +137,8 @@
                 </div>
                 <nav id="renewalPagination" aria-label="Renewal queue pages" class="table-pagination" hidden></nav>
             </div>
-        </section>
+            </section>
+        </details>
     </div>
 </details>
 <?php endif; ?>

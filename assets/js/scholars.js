@@ -355,11 +355,6 @@ function showViewHistoryPeriod(student, history, period, current, order) {
 
     const names = rows.length ? [...new Set(rows.flatMap(row => row.scholarships || []))]
         : isCurrent ? scholarshipNames(student) : [];
-    const grantRow = rows.find(row => row.waivedAmount != null && row.waivedAmount !== "" && row.scholarships?.some(name => ["TES", "TDP"].includes(name)));
-    const waiver = grantRow?.waivedAmount ?? (isCurrent ? student.waivedAmount : null);
-    const amount = waiver != null && waiver !== "" ? new Intl.NumberFormat("en-PH", {
-        style: "currency", currency: "PHP"
-    }).format(waiver) : "—";
     const statusFor = name => {
         if (!["TES", "TDP"].includes(name)) return "Approved";
         const source = rows.find(row => row.scholarships?.includes(name));
@@ -389,7 +384,6 @@ function showViewHistoryPeriod(student, history, period, current, order) {
                 <span><span class="text-slate-500">${type}:</span> <b>${escapeHtml(name)}</b></span>
                 ${scholarStatus(status)}
             </div>
-            ${type === "External" ? `<div class="mt-1 text-xs">Amount waived: <b>${escapeHtml(amount)}</b></div>` : ""}
             <div class="mt-1 text-xs text-slate-500">First recorded: ${escapeHtml(term)}</div>
             <div class="mt-1 text-xs">Coverage: ${escapeHtml(fees.join(" · ") || "Not recorded")}</div>
             ${award?.benefit ? `<div class="mt-1 text-xs">Benefit: ${escapeHtml(award.benefit)}</div>` : ""}

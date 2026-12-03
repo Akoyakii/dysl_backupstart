@@ -215,9 +215,7 @@ async function submitScholar(e) {
         try {
             const student = scholars.find(scholar => scholar.id === editId);
             const status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Pending" : "Approved";
-            const waivedRaw = (f.get("waivedAmount") || "").trim();
             const payload = {action: "edit-scholar", id: editId, name, scholarship: selected, status};
-            if (waivedRaw !== "") payload.waivedAmount = Number(waivedRaw);
             await requestRecords(payload,
                 student ? {...student, name, scholarship: selected, status} : undefined);
             if (form.dataset.editId === editId) closeModal();
@@ -242,7 +240,6 @@ async function submitScholar(e) {
     let period = (f.get("period") || "").trim() || form.elements.namedItem("period").defaultValue;
     let semester = (f.get("semester") || "").trim();
     let status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Pending" : "Approved";
-    let waivedRaw = (f.get("waivedAmount") || "").trim();
 
     if (!firstName || !lastName || !studentId || !course || !year || !period || !semester || !status) {
         showToast("Please fill in all required fields.");
@@ -270,7 +267,6 @@ async function submitScholar(e) {
         id: studentId, 
         course: courseYear, 
         ...(program ? {program} : {}),
-        ...(waivedRaw !== "" ? {waivedAmount: Number(waivedRaw)} : {}),
         period: period, 
         semester,
         scholarship: selected, 
@@ -407,9 +403,6 @@ function openModal(id){
         form.elements.namedItem("editName").value = student.name;
         form.elements.namedItem("newId").value = student.id;
 
-        if (form.elements.namedItem("waivedAmount")) {
-            form.elements.namedItem("waivedAmount").value = student.waivedAmount ?? "";
-        }
     }
     document.getElementById("scholarshipDisclosure").open = Boolean(student);
     document.getElementById("studentScholarshipSearch").value = "";

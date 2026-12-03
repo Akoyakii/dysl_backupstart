@@ -422,12 +422,6 @@ function updateSelectedScholarships(event, control) {
         info.classList.toggle("hidden", selected.length === 0);
         names.innerHTML = selected.map(n => `<span class="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-dyci-blue shadow-sm dark:bg-slate-800 dark:text-blue-300">${escapeHtml(n)}</span>`).join("");
     }
-    const form = document.getElementById("scholarForm");
-    const waivedInput = form?.elements.namedItem("waivedAmount");
-    if (waivedInput) {
-        waivedInput.disabled = !selected.some(name => ["TES", "TDP"].includes(name));
-        waivedInput.closest("label").classList.toggle("hidden", waivedInput.disabled);
-    }
     const chosen = selected.map(name => byName.get(name)).filter(Boolean);
     document.querySelectorAll('input[name="scholarship[]"]').forEach(input => {
         const item = byName.get(input.value);

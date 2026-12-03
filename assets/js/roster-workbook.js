@@ -1,4 +1,4 @@
-function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline = "none") {
+function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline = "none", returnParts = false) {
     const namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -88,6 +88,27 @@ function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline =
             </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
         </styleSheet>`
     };
+    return returnParts ? files : packageRosterWorkbook(files);
+}
+
+function buildReportPackWorkbook(sheets) {
+    const parts = sheets.map(({rows, name, sparkline}) => buildRosterWorkbook(rows, name, sparkline, true));
+    const files = parts[0];
+    const sheetTags = parts.map((part, index) =>
+        part["xl/workbook.xml"].match(/<sheet name=.*?\/>/)[0]
+            .replace('sheetId="1" r:id="rId1"', 'sheetId="' + (index + 1) + '" r:id="rId' + (index + 1) + '"'));
+    files["xl/workbook.xml"] = files["xl/workbook.xml"].replace(/<sheets>.*?<\/sheets>/, "<sheets>" + sheetTags.join("") + "</sheets>");
+    const relationships = files["xl/_rels/workbook.xml.rels"];
+    const worksheet = relationships.match(/<Relationship Id="rId1".*?\/>/)[0];
+    files["xl/_rels/workbook.xml.rels"] = relationships.replace('Id="rId2"', 'Id="rId' + (parts.length + 1) + '"')
+        .replace(worksheet, parts.map((_, i) => worksheet.replace("rId1", "rId" + (i + 1)).replace("sheet1.xml", "sheet" + (i + 1) + ".xml")).join(""));
+    const types = files["[Content_Types].xml"];
+    const sheetType = types.match(/<Override PartName="\/xl\/worksheets\/sheet1.xml".*?\/>/)[0];
+    files["[Content_Types].xml"] = types.replace(sheetType, parts.map((part, i) => {
+        const path = "xl/worksheets/sheet" + (i + 1) + ".xml";
+        files[path] = part["xl/worksheets/sheet1.xml"];
+        return sheetType.replace("sheet1.xml", "sheet" + (i + 1) + ".xml");
+    }).join(""));
     return packageRosterWorkbook(files);
 }
 

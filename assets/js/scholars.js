@@ -77,6 +77,7 @@ function renderScholars(){
     const activeSemester = settings.activeSemester || "1st Semester";
     const isActiveTerm = (year, semester) => normalizeSchoolYear(year) === activeYear && semester === activeSemester;
     function reviewReason(student, {year, semester}) {
+        if (["Graduated", "Inactive"].includes(student.enrollmentStatus)) return "";
         const verified = student.verifiedEnrollment;
         if (!isActiveTerm(year, semester)) {
             return verified && isActiveTerm(verified.year, verified.semester) ? "Review semester scholarships" : "";
@@ -84,6 +85,7 @@ function renderScholars(){
         if (student.enrollmentStatus === "Not enrolled") return "Not enrolled";
         if (student.status === "Pending") return "Pending scholarship decision";
         if (!scholarshipNames(student).length) return "Scholarship review needed";
+        if (semester === "2nd Semester" && /\b4th Year$/i.test(student.course || "")) return "Review graduation status";
         return "";
     }
     const entries = scholars.map(scholar => {
@@ -259,7 +261,7 @@ function openViewModal(id) {
     modal.classList.add("flex");
 }
 
-const enrollmentStatuses = ["Regular", "Not enrolled", "Irregular", "Transferee", "Returning"];
+const enrollmentStatuses = ["Regular", "Not enrolled", "Irregular", "Transferee", "Returning", "Graduated", "Inactive"];
 
 function editViewScholar() {
     const id = document.getElementById("viewEditButton")?.dataset.studentId;
@@ -565,6 +567,7 @@ function enrolledRenewalIds(form) {
     const sameTerm = (y, term) => year && yearKey(y) === year && term === semester;
     const ids = new Set();
     for (const s of scholars) {
+        if (["Graduated", "Inactive"].includes(s.enrollmentStatus)) ids.add(s.id);
         if (scholarshipNames(s).length && sameTerm(s.period, s.semester)) ids.add(s.id);
     }
     for (const row of discountHistory) if (sameTerm(row.year, row.semester)) ids.add(row.id);

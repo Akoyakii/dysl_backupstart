@@ -40,7 +40,7 @@ try {
         $scholarship = '';
         $intent = $_POST['intent'] ?? 'save';
         $draftPage = filter_var($_POST['preview_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-        if (!in_array($intent, ['preview', 'save', 'formatted'], true)) stopRequest(400, 'Choose a valid report action.');
+        if (!in_array($intent, ['preview', 'save', 'formatted', 'report-pack'], true)) stopRequest(400, 'Choose a valid report action.');
         if (!$isAdmin && $type === 'activity-history') {
             stopRequest(403, 'Audit logs require administrator access.');
         }
@@ -70,6 +70,35 @@ try {
         $previewRecords = $records = readRecords($db, $type === 'activity-history');
         $audit = $type === 'activity-history' ? latestAuditEvents($db) : [];
         $records['catalog'] = $reportCatalog = scholarshipCatalog($db);
+        if ($intent === 'report-pack') {
+            $sheetNames = [
+                'department-term-matrix' => 'Department by semester',
+                'school-year-matrix' => 'School year',
+                'scholarship-usage-matrix' => 'Scholarship usage',
+                'scholarship-group-matrix' => 'Scholarship groups',
+            ];
+            $sheets = [];
+            $db->beginTransaction();
+            $insert = $db->prepare('INSERT INTO report_archive (report_type, generated_by, generated_at, payload)
+                VALUES (?, ?, UTC_TIMESTAMP(), ?)');
+            foreach ($sheetNames as $reportType => $sheetName) {
+                $pack = buildReportSnapshot($reportType, $records, [], canonicalReportYear($year), $semester, $college);
+                $pack['chart'] = in_array($_POST['chart'] ?? '', ['bars', 'trend'], true) ? $_POST['chart'] : 'none';
+                $insert->execute([$reportType, $account['id'], json_encode($pack, JSON_THROW_ON_ERROR)]);
+                $sheets[] = ['name' => $sheetName, 'rows' => [$pack['columns'], ...$pack['rows']], 'sparkline' => $pack['chart']];
+                if (!empty($pack['dataChecks'])) {
+                    $checks = $pack['dataChecks'];
+                }
+            }
+            $sheets[] = ['name' => 'Data checks', 'rows' => [['Check', 'Count'], ...array_map(
+                static fn(string $label, int $count): array => [$label, $count], array_keys($checks ?? []), array_values($checks ?? [])
+            )]];
+            writeAuditEvent($db, $account, 'report.archived', ['Report' => 'Semester report pack', 'Reports' => count($sheetNames)]);
+            $db->commit();
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['filename' => 'scholarhub-semester-report-pack.xlsx', 'sheets' => $sheets], JSON_THROW_ON_ERROR);
+            exit;
+        }
         $snapshot = buildReportSnapshot($type, $records, $audit, canonicalReportYear($year), $semester, $college, $groupBy, $metrics, $scholarship);
         if ($type === 'college-semester-summary' || isset(FIXED_SUMMARY_GROUPS[$type])) {
             $snapshot['group_by'] = $groupBy;
@@ -323,6 +352,7 @@ require __DIR__ . '/config.php';
             </label>
             <div class="flex flex-wrap gap-2">
                 <button id="manualPreview" type="submit" name="intent" value="preview" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Preview report</button>
+                <button type="submit" name="intent" value="report-pack" class="rounded-xl border px-4 py-2.5 text-sm font-bold disabled:opacity-60">Archive and download summary pack</button>
                 <button type="submit" name="intent" value="save" class="rounded-xl border px-4 py-2.5 text-sm font-bold">Save report</button>
             </div>
             <p id="previewStatus" role="status" class="text-sm"></p></form>
@@ -358,6 +388,14 @@ require __DIR__ . '/config.php';
                     <a data-report-excel data-fields="<?= reportText(json_encode($snapshot['columns'], JSON_THROW_ON_ERROR)) ?>" href="?<?= reportText($previewQuery . '&format=formatted') ?>" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Download Excel (.xlsx)</a>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
+            <?php if (!empty($snapshot['dataChecks'])): ?>
+                <details open class="border-b p-5 text-sm">
+                    <summary class="cursor-pointer font-semibold">Report data checks</summary>
+                    <ul class="mt-2 space-y-1"><?php foreach ($snapshot['dataChecks'] as $label => $count): ?>
+                        <li><?= reportText($label) ?> &middot; <?= (int) $count ?></li>
+                    <?php endforeach; ?></ul>
+                </details>
             <?php endif; ?>
             <?php
             $graphMetrics = [...array_values(SUMMARY_METRICS), 'Assignments', 'Availments', 'Approved', 'Pending', 'Not approved', 'Amount waived (PHP)', 'Internal percentage discounts (PHP)', 'Assessed fees (PHP)'];
@@ -510,6 +548,7 @@ function updateReportControls() {
 }
 builder.addEventListener("submit", event => {
     builder.querySelectorAll('input[name="omit[]"]').forEach(input => input.remove());
+    if (event.submitter?.value === "report-pack") return;
     const fields = builder.querySelector("[data-fields-for]");
     if (!fields || fields.hidden) return;
     if (!fields.querySelector("[data-column]:checked")) {
@@ -585,13 +624,14 @@ liveReport.addEventListener("click", event => {
 });
 updateReportControls();
 if (!liveReport.querySelector("#report-preview")) refreshPreview();
-async function downloadReportExcel(url, options, columns) {
+async function downloadReportExcel(url, options, columns, button) {
+    if (button) button.disabled = true;
     previewStatus.textContent = "Preparing Excel file?";
     try {
         const response = await fetch(url, options);
         if (!response.ok) throw new Error();
-        const {filename, rows, sparkline} = await response.json();
-        const file = buildRosterWorkbook(columns ? rows.map(row => columns.map(index => row[index])) : rows, "ScholarHub Report", sparkline);
+        const {filename, rows, sparkline, sheets} = await response.json();
+        const file = sheets ? buildReportPackWorkbook(sheets) : buildRosterWorkbook(columns ? rows.map(row => columns.map(index => row[index])) : rows, "ScholarHub Report", sparkline);
         const link = document.createElement("a");
         link.href = URL.createObjectURL(file);
         link.download = filename;
@@ -600,14 +640,16 @@ async function downloadReportExcel(url, options, columns) {
         previewStatus.textContent = "";
     } catch {
         previewStatus.textContent = "Excel export failed. Try again.";
+    } finally {
+        if (button) button.disabled = false;
     }
 }
 builder.addEventListener("submit", event => {
-    if (event.defaultPrevented || event.submitter?.value !== "formatted") return;
+    if (event.defaultPrevented || !["formatted", "report-pack"].includes(event.submitter?.value)) return;
     event.preventDefault();
     const body = new FormData(builder);
-    body.set("intent", "formatted");
-    downloadReportExcel(builder.action, {method: "POST", body});
+    body.set("intent", event.submitter.value);
+    downloadReportExcel(builder.action, {method: "POST", body}, undefined, event.submitter);
 });
 liveReport.addEventListener("click", event => {
     const link = event.target.closest("[data-report-excel]");

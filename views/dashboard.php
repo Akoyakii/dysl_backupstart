@@ -9,6 +9,16 @@
             <?php endif; ?>
             </div>
         </header>
+        <?php if ($canManageRecords): ?>
+        <section class="mb-5 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <h2 class="font-bold">Active term checklist</h2>
+            <ul id="termChecklist" class="mt-2 space-y-1 text-sm"></ul>
+            <label class="mt-3 block text-sm">Grant reminder after
+                <input id="grantReminderDays" type="number" min="1" max="365" value="14" class="w-20 rounded border px-2 py-1"> days
+            </label>
+            <ul id="grantReminders" class="mt-2 space-y-1 text-sm"></ul>
+        </section>
+        <?php endif; ?>
         <div id="dashboardLockBanner" class="mb-4 hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950" role="status"></div>
         <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <button type="button" data-click="dashboardCardNav" data-target="scholars" class="dashboard-card rounded-2xl border bg-white p-5 text-left transition-colors hover:bg-blue-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800" title="View all student scholars">

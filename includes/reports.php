@@ -429,5 +429,14 @@ function buildReportSnapshot(string $type, array $records, array $audit, string 
     }
     $rows = iterator_to_array(reportRows($type, $records, $audit, $groupBy, $metrics, $scholarshipFilter), false);
     $columns = array_shift($rows);
-    return ['year' => $year, 'semester' => $semester, 'college' => $college, 'columns' => $columns, 'rows' => $rows];
+    $snapshot = ['year' => $year, 'semester' => $semester, 'college' => $college, 'columns' => $columns, 'rows' => $rows];
+    if (in_array($type, ['department-term-matrix', 'school-year-matrix', 'internal-discounts'], true)) {
+        $discounts = $type === 'internal-discounts' ? $rows : iterator_to_array(internalDiscountReport($records), false);
+        $total = end($discounts);
+        $snapshot['dataChecks'] = [
+            'Student terms without a saved assessment (estimated using reference fees)' => ($total[0] ?? '') === 'Total' ? $total[7] : 0,
+            'Internal benefits excluded from the discount calculation' => ($total[0] ?? '') === 'Total' ? $total[8] : 0,
+        ];
+    }
+    return $snapshot;
 }

@@ -137,7 +137,7 @@ function validateRecord(string $kind, array $record): array
         }
     }
     if ($kind === 'scholars' && array_key_exists('enrollmentStatus', $record)) {
-        if (!in_array($record['enrollmentStatus'], ['', 'Regular', 'Not enrolled', 'Irregular', 'Transferee', 'Returning'], true)) {
+        if (!in_array($record['enrollmentStatus'], ['', 'Regular', 'Not enrolled', 'Irregular', 'Transferee', 'Returning', 'Graduated', 'Inactive'], true)) {
             throw new InvalidArgumentException('Choose a valid enrollment status.');
         }
         $fields[$kind][] = 'enrollmentStatus';
@@ -579,7 +579,8 @@ function saveSystemSettings(PDO $db, array $input): array
     if ($before['activeSemester'] !== $semester ||
         ($before['activeSchoolYear'] ?: $automaticYear) !== ($year ?: $automaticYear)) {
         $db->exec("UPDATE records SET payload = JSON_SET(JSON_REMOVE(payload, '$.verifiedEnrollment'),
-            '$.enrollmentStatus', 'Not enrolled') WHERE kind = 'scholars'");
+            '$.enrollmentStatus', 'Not enrolled') WHERE kind = 'scholars'
+            AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.enrollmentStatus')), '') NOT IN ('Graduated', 'Inactive')");
     }
     return ['before' => $before, 'after' => $values];
 }
@@ -959,6 +960,10 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
     $result = ['regular' => 0, 'newStudents' => 0, 'created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
     foreach (array_unique($ids) as $id) {
         $student = $students[$id] ?? null;
+        if (in_array($student['enrollmentStatus'] ?? '', ['Graduated', 'Inactive'], true)) {
+            $result['review'][] = "$id: Reactivate the student profile before renewing.";
+            continue;
+        }
         $newStudent = !$student;
         if ($newStudent) {
             $profile = $rosterProfiles[$id] ?? [];

@@ -280,7 +280,7 @@ require __DIR__ . '/config.php';
     <div class="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]"><section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-center justify-between gap-3"><h2 class="font-bold">Build a report</h2><a href="#saved-reports" class="text-sm font-semibold text-dyci-blue dark:text-white">Saved reports &darr;</a></div>
         <p class="mt-1 text-sm text-slate-600">Changes update the preview automatically.</p>
-        <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 grid gap-3">
+        <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
                 <select name="type" class="mt-1 block w-full rounded-xl border px-3 py-2">
@@ -312,7 +312,7 @@ require __DIR__ . '/config.php';
                     <?php foreach (array_keys($collegeOptions) as $option): ?><option<?= $option === ($snapshot['college'] ?? '') ? ' selected' : '' ?>><?= reportText($option) ?></option><?php endforeach; ?>
                 </select>
             </label>
-            <fieldset class="rounded-xl border p-4 dark:border-slate-700">
+            <fieldset class="rounded-xl border p-4 sm:col-span-2 lg:col-span-4 dark:border-slate-700">
                 <legend class="px-2 text-sm font-semibold">Summary report options</legend>
                 <label class="mb-3 block text-sm font-semibold">Scholarship
                     <select name="scholarship" class="mt-1 block w-full rounded-xl border px-3 py-2 sm:max-w-xs">
@@ -339,7 +339,7 @@ require __DIR__ . '/config.php';
             <details open data-fields-for="<?= reportText($selected['report_type'] ?? $type) ?>" class="rounded-xl border p-3">
                 <summary class="cursor-pointer font-semibold">Choose report fields</summary>
                 <input type="hidden" name="field_report" value="<?= reportText($selected['report_type'] ?? $type) ?>">
-                <div class="mt-3 grid gap-2"><?php foreach ($snapshot['available_columns'] ?? $snapshot['columns'] as $field): ?>
+                <div class="mt-3 flex flex-wrap gap-4"><?php foreach ($snapshot['available_columns'] ?? $snapshot['columns'] as $field): ?>
                     <label><input type="checkbox" data-column="<?= reportText($field) ?>" <?= in_array($field, $snapshot['columns'], true) ? 'checked' : '' ?>> <?= reportText($field) ?></label>
                 <?php endforeach; ?></div>
             </details>
@@ -390,7 +390,7 @@ require __DIR__ . '/config.php';
             </div>
             <?php endif; ?>
             <?php if (!empty($snapshot['dataChecks'])): ?>
-                <details open class="border-b p-5 text-sm">
+                <details open class="border-b p-5 dark:border-slate-800">
                     <summary class="cursor-pointer font-semibold">Report data checks</summary>
                     <ul class="mt-2 space-y-1"><?php foreach ($snapshot['dataChecks'] as $label => $count): ?>
                         <li><?= reportText($label) ?> &middot; <?= (int) $count ?></li>

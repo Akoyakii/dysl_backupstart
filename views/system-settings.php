@@ -1,33 +1,33 @@
 <section id="system-settings" class="view" hidden style="display:none">
-    <header class="mb-6">
-        <h1 class="text-balance text-3xl font-black tracking-tight">System Settings</h1>
+    <header class="mb-6 border-b-2 border-dyci-gold pb-5">
+        <h1 class="text-balance text-3xl font-black tracking-tight text-slate-900 dark:text-white">System Settings</h1>
         <p class="mt-1 text-sm text-slate-500">Configure academic periods, student record options, and scholarship coverage.</p>
     </header>
     <section class="mb-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-        <h2 class="text-lg font-bold">Academic and workspace defaults</h2>
+        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Academic and workspace defaults</h2>
         <form id="systemSettingsForm" data-submit="submitSystemSettings" class="mt-5">
             <div class="grid items-start gap-4 lg:grid-cols-3">
-                <fieldset class="min-w-0 space-y-3 rounded-xl border p-4 dark:border-slate-700">
-                    <legend class="px-2 text-sm font-bold">Academic period</legend>
+                <fieldset class="min-w-0 space-y-3 rounded-xl border border-dyci-blue/15 p-4 dark:border-slate-700">
+                    <legend class="px-2 text-sm font-bold text-dyci-blue dark:text-blue-300">Academic period</legend>
                     <label class="block text-sm font-semibold">Active school year<input name="activeSchoolYear" pattern="(\d{4}[-–]\d{4})?" placeholder="Auto (e.g. 2025-2026)" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal tabular-nums dark:border-slate-700 dark:bg-slate-800"></label>
                     <label class="block text-sm font-semibold">Active semester<select id="settingsActiveSemester" name="activeSemester" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800"><?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option><?= htmlspecialchars($semester, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></label>
                 </fieldset>
-                <fieldset class="min-w-0 space-y-3 rounded-xl border p-4 dark:border-slate-700">
-                    <legend class="px-2 text-sm font-bold">Scholarship rules</legend>
+                <fieldset class="min-w-0 space-y-3 rounded-xl border border-dyci-blue/15 p-4 dark:border-slate-700">
+                    <legend class="px-2 text-sm font-bold text-dyci-blue dark:text-blue-300">Scholarship rules</legend>
                     <label class="block text-sm font-semibold">TES / TDP max residency<input name="maxResidencyYears" type="number" min="1" max="10" required class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal tabular-nums dark:border-slate-700 dark:bg-slate-800"></label>
 
 
                 </fieldset>
-                <fieldset class="min-w-0 space-y-3 rounded-xl border p-4 dark:border-slate-700">
-                    <legend class="px-2 text-sm font-bold">Workspace display</legend>
+                <fieldset class="min-w-0 space-y-3 rounded-xl border border-dyci-blue/15 p-4 dark:border-slate-700">
+                    <legend class="px-2 text-sm font-bold text-dyci-blue dark:text-blue-300">Workspace display</legend>
                     <label class="block text-sm font-semibold">Workspace subtitle<input name="workspaceSubtitle" required maxlength="120" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800"></label>
                     <label class="block text-sm font-semibold">Rows per page<select name="pageSize" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800"><option value="10">10 rows</option><option value="15">15 rows</option><option value="25">25 rows</option><option value="50">50 rows</option></select></label>
                 </fieldset>
             </div>
-            <div class="mt-5 flex flex-wrap gap-3 border-t pt-4 dark:border-slate-700"><button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Save system settings</button><button type="button" data-click="resetSystemSettings" class="rounded-xl border px-4 py-2.5 text-sm font-bold">Reset defaults</button></div>
+            <div class="mt-5 flex flex-wrap gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"><button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white transition hover:bg-dyci-blueDark">Save system settings</button><button type="button" data-click="resetSystemSettings" class="rounded-xl border border-dyci-blue/20 px-4 py-2.5 text-sm font-bold text-dyci-blue transition hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-800">Reset defaults</button></div>
         </form>
     </section>
-    <h2 class="mb-3 text-lg font-bold">Colleges and programs</h2>
+    <h2 class="mb-4 border-b border-dyci-gold pb-2 text-lg font-bold text-slate-900 dark:text-white">Colleges and programs</h2>
     <div class="grid items-start gap-6 xl:grid-cols-2">
         <section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><h3 class="font-bold">College departments</h3><form id="departmentForm" data-submit="submitAcademicItem" class="mt-4 flex flex-wrap gap-2"><input type="hidden" name="kind" value="department"><input name="value" required maxlength="160" placeholder="e.g. College of Engineering" class="min-w-0 flex-1 rounded-xl border bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"><button class="rounded-xl bg-dyci-blue px-4 py-2 text-sm font-bold text-white">Add department</button></form><div id="departmentList" class="mt-4 space-y-2"></div><nav id="departmentListPages" aria-label="Department pages" class="table-pagination mt-3" hidden></nav></section>
         <section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><h3 class="font-bold">Programs and courses</h3><form id="programForm" data-submit="submitAcademicItem" class="mt-4 grid gap-2 sm:grid-cols-[8rem_1fr_auto]"><input type="hidden" name="kind" value="program"><label class="text-sm font-semibold sm:col-span-3">College department<select id="programDepartment" name="department_id" required class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"><option value="">Select a department</option></select></label><input name="code" required maxlength="32" placeholder="BSIT" class="rounded-xl border bg-slate-50 px-3 py-2 text-sm uppercase dark:border-slate-700 dark:bg-slate-800"><input name="value" required maxlength="160" placeholder="Information Technology" class="rounded-xl border bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"><button class="rounded-xl bg-dyci-blue px-4 py-2 text-sm font-bold text-white">Add program</button></form><div id="programList" class="mt-4 space-y-2"></div><nav id="programListPages" aria-label="Program pages" class="table-pagination mt-3" hidden></nav></section>
@@ -36,19 +36,19 @@
         <h2 class="text-lg font-bold">Scholarship coverage fees</h2>
         <p class="mt-1 text-sm text-slate-500">Add fee options to the Scholarship Library editor.</p>
         <div class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <form data-submit="submitAcademicItem" class="grid gap-3 rounded-xl border p-4 dark:border-slate-700">
+        <form data-submit="submitAcademicItem" class="grid items-end gap-3 rounded-xl border border-dyci-blue/15 p-4 sm:grid-cols-2 dark:border-slate-700">
             <h3 class="text-sm font-bold">Create a group</h3>
             <input type="hidden" name="kind" value="coverage-group">
             <label class="min-w-0 flex-1 text-sm font-semibold">New group name
                 <input name="value" required maxlength="80" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
             </label>
-            <button type="submit" class="rounded-xl border px-4 py-2.5 text-sm font-bold dark:border-slate-700">Add group</button>
+            <button type="submit" class="rounded-xl border border-dyci-blue/20 px-4 py-2.5 text-sm font-bold text-dyci-blue transition hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-800">Add group</button>
         </form>
-        <form data-submit="submitAcademicItem" class="grid items-end gap-3 rounded-xl border p-4 sm:grid-cols-2 dark:border-slate-700">
+        <form data-submit="submitAcademicItem" class="grid items-end gap-3 rounded-xl border border-dyci-blue/15 p-4 sm:grid-cols-2 dark:border-slate-700">
             <h3 class="text-sm font-bold sm:col-span-2">Add a fee to a group</h3>
             <input type="hidden" name="kind" value="coverage">
             <label class="text-sm font-semibold">Coverage group
-                <select id="coverageFeeGroup" name="group" required class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+                <select id="coverageFeeGroup" name="group" required class="min-w-0 flex-1 rounded-xl border bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                     <option>Tuition</option><option>Laboratory</option><option>Miscellaneous</option><option>Other Fees</option>
                 </select>
             </label>
@@ -58,7 +58,7 @@
             <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Add fee</button>
         </form>
         </div>
-        <h3 class="mt-5 text-sm font-bold">Custom fees</h3>
+        <h3 class="mt-5 text-sm font-bold text-dyci-blue dark:text-blue-300">Custom fees</h3>
         <ul id="coverageFeeList" class="mt-4 divide-y rounded-xl border dark:divide-slate-700 dark:border-slate-700"></ul>
         <nav id="coverageFeePages" aria-label="Coverage fee pages" class="table-pagination mt-3" hidden></nav>
     </section>

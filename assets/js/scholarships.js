@@ -217,9 +217,9 @@ function renderScholarships(){
         };
         container.innerHTML = [...visibleGroups].map(code => {
             const count = groups.get(code).length;
-            return `<button type="button" aria-haspopup="dialog" data-scholarship-group="${escapeHtml(code)}" class="flex w-full items-center justify-between gap-4 rounded-2xl border bg-white px-5 py-4 text-left shadow-sm transition-colors hover:border-dyci-blue/40 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800">
-                <span><span class="block text-lg font-black">${escapeHtml(code)}</span><span class="block text-xs text-slate-500">${count} scholarship option${count === 1 ? "" : "s"}</span></span>
-                <span aria-hidden="true" class="text-slate-500">&rsaquo;</span>
+            return `<button type="button" aria-haspopup="dialog" aria-label="Open ${escapeHtml(code)} scholarship group, ${count} options" data-scholarship-group="${escapeHtml(code)}" class="flex w-full items-center justify-between gap-4 rounded-2xl border border-t-4 border-t-dyci-blue bg-white px-5 py-4 text-left shadow-sm transition-colors hover:border-dyci-blue/40 hover:bg-blue-50/50 dark:border-slate-800 dark:border-t-dyci-blue dark:bg-slate-900 dark:hover:bg-slate-800">
+                <span><span class="block text-lg font-black text-dyci-blue dark:text-blue-300">${escapeHtml(code)}</span><span class="mt-1 block text-xs font-medium text-slate-600 dark:text-slate-300">${count} scholarship option${count === 1 ? "" : "s"}</span></span>
+                <span aria-hidden="true" class="text-lg font-bold text-dyci-blue dark:text-blue-300">&rsaquo;</span>
             </button>`;
         }).join("") || emptyScholarships();
         container.querySelectorAll("[data-scholarship-group]").forEach(button => button.addEventListener("click", () => {

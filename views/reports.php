@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../includes/reports.php';
 foreach (ACTIVE_REPORT_GROUPS as $heading => $links): ?>
 <section class="rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-    <h2 class="mb-2 font-bold"><?= htmlspecialchars($heading) ?></h2>
+    <h2 class="mb-2 font-bold text-dyci-blue dark:text-blue-300"><?= htmlspecialchars($heading) ?></h2>
     <?php foreach ($links as $key): ?>
     <a class="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-dyci-blue hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800" href="report-archive?preview=<?= $key ?>#report-preview"><?= htmlspecialchars(REPORT_TITLES[$key]) ?><span aria-hidden="true">&rsaquo;</span></a>
     <?php endforeach; ?>
@@ -23,10 +23,10 @@ foreach (ACTIVE_REPORT_GROUPS as $heading => $links): ?>
 <select id="analyticsScholarship" aria-label="Scholarship" data-change="renderAnalytics" class="rounded-xl border bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"><option value="">All Scholarships</option></select>
 </div></div>
 <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-<div class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><span class="text-sm text-slate-500">Scholarship availments</span><div id="reportTotalScholars" class="mt-2 text-3xl font-black tabular-nums"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
-<div class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><span class="text-sm text-slate-500">Students covered</span><div id="reportApprovalRate" class="mt-2 text-3xl font-black tabular-nums"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
-<div class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><span class="text-sm text-slate-500">Programs available</span><div id="reportProgramCount" class="mt-2 text-3xl font-black tabular-nums"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
-<div class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><span class="text-sm text-slate-500">School years tracked</span><div id="reportActivityCount" class="mt-2 text-3xl font-black tabular-nums"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
+<div class="rounded-2xl border border-t-4 border-t-dyci-blue bg-white p-5 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900"><span class="text-sm text-slate-500">Scholarship availments</span><div id="reportTotalScholars" class="mt-2 text-3xl font-black tabular-nums text-dyci-blue dark:text-blue-300"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
+<div class="rounded-2xl border border-t-4 border-t-dyci-gold bg-white p-5 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900"><span class="text-sm text-slate-500">Students covered</span><div id="reportApprovalRate" class="mt-2 text-3xl font-black tabular-nums text-dyci-blue dark:text-blue-300"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
+<div class="rounded-2xl border border-t-4 border-t-dyci-blue bg-white p-5 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900"><span class="text-sm text-slate-500">Programs available</span><div id="reportProgramCount" class="mt-2 text-3xl font-black tabular-nums text-dyci-blue dark:text-blue-300"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
+<div class="rounded-2xl border border-t-4 border-t-dyci-gold bg-white p-5 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900"><span class="text-sm text-slate-500">School years tracked</span><div id="reportActivityCount" class="mt-2 text-3xl font-black tabular-nums text-dyci-blue dark:text-blue-300"><span class="sr-only">Loading</span><span class="skeleton" aria-hidden="true"></span></div></div>
 </div>
 <div class="grid gap-6 xl:grid-cols-2">
 <div class="min-w-0 rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
@@ -38,14 +38,14 @@ foreach (ACTIVE_REPORT_GROUPS as $heading => $links): ?>
 <div class="min-w-0 rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
     <h2 class="font-bold">DYCI recorded waivers by college</h2>
     <p class="mt-1 text-xs text-slate-500">Approved recorded TES and TDP waivers. Percentages show each college’s share of recorded waivers.</p>
-    <p id="collegeWaiverTotal" class="mt-4 text-sm font-bold tabular-nums"></p>
-    <div class="mt-3 overflow-x-auto"><table class="w-full text-left text-sm">
+    <p id="collegeWaiverTotal" class="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-bold tabular-nums text-dyci-blue dark:bg-slate-800 dark:text-blue-300"></p>
+    <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm">
         <thead><tr><th scope="col">College</th><th scope="col" class="text-right">Waived amount</th><th scope="col" class="text-right">Share</th></tr></thead>
         <tbody id="collegeWaiverRows"></tbody>
     </table></div>
 </div>
 <div class="min-w-0 rounded-2xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
-    <h2 class="font-bold">Trends by Department</h2>
+    <h2 class="font-bold text-dyci-blue dark:text-blue-300">Trends by Department</h2>
     <p id="departmentTrendSummary" class="mt-1 text-xs text-slate-600 dark:text-slate-400"></p>
     <div id="departmentTrendPlot" class="relative mt-4 h-64" hidden><canvas id="departmentTrendChart"></canvas></div>
 </div>

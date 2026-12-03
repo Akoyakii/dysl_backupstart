@@ -1,4 +1,8 @@
 <meta charset="UTF-8">
+    <?php $faviconHref = htmlspecialchars($config['logo_path'] ?? 'pics/logo.png', ENT_QUOTES, 'UTF-8'); ?>
+<link rel="icon" type="image/png" href="<?= $faviconHref ?>">
+<link rel="shortcut icon" type="image/png" href="<?= $faviconHref ?>">
+<link rel="apple-touch-icon" href="<?= $faviconHref ?>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DYSL | Scholarship Library</title>
 <script nonce="<?= cspNonce() ?>" src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -34,7 +38,11 @@ body{font-family:Inter,ui-sans-serif,system-ui,sans-serif}.view{display:none!imp
   #sidebarEdge{display:block;position:fixed;inset:0 auto 0 0;width:12px;z-index:39}
   #sidebarEdge::before{content:"";position:absolute;inset:calc(50% - 22px) auto auto 0;width:3px;height:44px;background:#d5a01d;border-radius:0 3px 3px 0}
 }
-#sidebar .nav{display:block;width:100%;min-height:46px;padding:.75rem 1.5rem;border-inline-start:3px solid transparent;text-align:left;font-size:.875rem;font-weight:500;transition:background-color .18s ease,color .18s ease,border-color .18s ease}
+#sidebar .nav{display:flex;align-items:center;gap:.75rem;width:100%;min-height:46px;padding:.75rem 1.5rem;border-inline-start:3px solid transparent;text-align:left;font-size:.875rem;font-weight:500;transition:background-color .18s ease,color .18s ease,border-color .18s ease}
+#sidebar .nav-icon{width:1.25rem;height:1.25rem;flex:none;color:#64748b}
+#sidebar .nav:hover .nav-icon,#sidebar .nav:focus-visible .nav-icon,#sidebar .nav.active .nav-icon{color:currentColor}
+.sidebar-account-icon{display:grid;width:2.5rem;height:2.5rem;flex:none;place-items:center;border-radius:.75rem;background:#1A3B9C;color:#fff}
+.sidebar-account-icon svg{width:1.35rem;height:1.35rem}
 #sidebar .nav:hover,#sidebar .nav:focus-visible{background:#eef2fb;color:#122B78;border-inline-start-color:#d5a01d}
 .dark #sidebar .nav:hover,.dark #sidebar .nav:focus-visible{background:var(--night-hover);color:var(--night-text);border-inline-start-color:#F4B925}
 #sidebar .nav:focus-visible{outline-offset:-3px}

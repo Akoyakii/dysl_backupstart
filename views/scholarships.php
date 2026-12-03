@@ -1,6 +1,6 @@
 <section id="scholarships" class="view" hidden style="display:none">
-<div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-<div><h1 class="text-3xl font-black">Scholarship Library</h1><p class="text-slate-500">Complete reference list of scholarship and discount programs available to students.</p></div>
+<div class="mb-6 flex flex-col justify-between gap-4 border-b-2 border-dyci-gold pb-5 md:flex-row md:items-end">
+<div><h1 class="text-3xl font-black text-slate-900 dark:text-white">Scholarship Library</h1><p class="mt-1 text-slate-500 dark:text-slate-400">Browse by group or search by name, code, coverage, or benefit.</p></div>
 <div class="text-sm font-semibold tabular-nums text-slate-600 dark:text-slate-300"><span id="scholarshipCount">0</span> programs</div>
 </div>
 <?php if ($canManageRecords): ?>
@@ -37,7 +37,7 @@
 <?php endif; ?>
 <div class="mb-5 rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
 <div class="grid gap-3 md:grid-cols-[1fr_220px_auto]">
-<div class="relative"><span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">⌕</span><input id="scholarshipSearch" data-input="renderScholarships" class="w-full rounded-xl border bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none focus:border-dyci-blue dark:border-slate-700 dark:bg-slate-800" placeholder="Search scholarship name, code, coverage, percentage..."></div>
+<div class="relative"><span class="absolute left-4 top-1/2 -translate-y-1/2 text-dyci-blue dark:text-blue-300" aria-hidden="true">⌕</span><input id="scholarshipSearch" data-input="renderScholarships" class="w-full rounded-xl border bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none focus:border-dyci-blue dark:border-slate-700 dark:bg-slate-800" placeholder="Search name, code, coverage, or benefit"></div>
 <select id="scholarshipLibraryFilter" aria-label="Scholarship category" data-change="renderScholarships" class="rounded-xl border bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
 <option value="">All categories</option>
 </select>

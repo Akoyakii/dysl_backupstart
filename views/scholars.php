@@ -1,5 +1,5 @@
 <section id="scholars" class="view" hidden style="display:none">
-<div class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end"><h1 class="text-balance text-3xl font-black">Student scholarship records</h1><div class="flex flex-wrap gap-2"><button type="button" id="exportStudentRecords" disabled class="rounded-xl border px-5 py-3 text-sm font-bold disabled:opacity-50">Export records</button><?php if ($canManageRecords): ?><button type="button" data-click="openModal" title="Create a student record and assign scholarships" class="rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Add scholar</button><?php endif; ?></div></div>
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4 border-b-2 border-dyci-gold pb-5"><h1 class="text-3xl font-black text-slate-900 dark:text-white">Student scholarship records</h1><div class="flex flex-wrap gap-2"><button type="button" id="exportStudentRecords" disabled class="rounded-xl border px-5 py-3 text-sm font-bold disabled:opacity-50">Export records</button><?php if ($canManageRecords): ?><button type="button" data-click="openModal" title="Create a student record and assign scholarships" class="rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Add scholar</button><?php endif; ?></div></div>
 <div class="mb-5 rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
     <div class="flex flex-wrap items-end gap-3"><label for="search" class="min-w-0 flex-1 text-sm font-semibold">Search student records
     <input id="search" type="search" data-input="renderScholars" class="mt-1 w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800" placeholder="Name, student ID, course, or scholarship"></label><button type="button" data-click="openScholarFilters" class="rounded-xl border px-4 py-2 text-sm font-bold dark:border-slate-700">Filters</button></div>
@@ -33,7 +33,7 @@
 
 <?php if ($canManageRecords): ?>
 <details id="semesterRenewalPanel" class="mt-6 scroll-mt-24 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-    <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-bold text-dyci-blue dark:text-blue-300">
+    <summary class="flex cursor-pointer list-none items-center gap-4 border-l-4 border-dyci-gold px-5 py-4 font-bold text-dyci-blue hover:bg-blue-50/60 dark:text-blue-300 dark:hover:bg-slate-800">
         <span>Enrollment and scholarship renewals</span>
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>

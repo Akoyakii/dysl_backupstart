@@ -315,14 +315,14 @@ $heroSlides = [$heroSlides[0]];
             <span class="block text-xs uppercase font-cinzel tracking-wider text-dyci-goldInk font-bold"><?= e($config['brand_name']) ?></span>
             <span class="block text-xs text-slate-500 tracking-tight font-medium">Institutional Portal &bull; <?= e($config['location']) ?></span>
         </div>
-        <div class="inline-flex shrink-0 items-center gap-2 rounded-full border border-dyci-gold/40 bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm sm:px-5" aria-label="Admissions status">
+        <div class="inline-flex max-w-full shrink-0 items-center gap-2 rounded-full border border-dyci-gold/40 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm sm:px-5 sm:text-sm" aria-label="Admissions status">
             <span class="h-3 w-3 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]"></span>
             <span>Admissions Open A.Y. <?= htmlspecialchars($activeSchoolYear, ENT_QUOTES, 'UTF-8') ?></span>
         </div>
     </div>
 </header>
 
-<main class="relative z-10 flex-grow flex items-center justify-center py-8 lg:py-12 px-4 sm:px-6 lg:px-8" data-purpose="portal-hero-container">
+<main class="relative z-10 flex-grow flex items-start justify-center py-6 sm:py-8 lg:items-center lg:py-12 px-4 sm:px-6 lg:px-8" data-purpose="portal-hero-container">
     <div class="max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
         <section class="hero-carousel relative lg:col-span-7 flex flex-col justify-center text-left" data-purpose="hero-brand-section" aria-label="DYCI introduction">
             <div class="hero-photo-carousel" data-hero-photo-carousel aria-hidden="true">
@@ -404,14 +404,14 @@ $heroSlides = [$heroSlides[0]];
                     <?php endif; ?>
                     <?php if ($activation || $signup): ?>
                     <div>
-                        <button type="submit" name="action" value="send-code" formnovalidate class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100">Send verification code</button>
-                        <label class="mb-2 mt-4 block text-sm font-semibold" for="invitation">Email verification code</label>
+                        <button type="submit" name="action" value="send-code" formnovalidate class="whitespace-nowrap text-sm font-semibold text-dyci-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dyci-gold">Send verification code</button>
+                        <label class="mb-2 mt-4 block text-xs font-semibold uppercase tracking-wider text-slate-700" for="invitation">Email verification code</label>
                         <input id="invitation" name="invitation" autocomplete="one-time-code" pattern="<?= $signup ? '[0-9]{6}' : '([0-9]{6}|[a-f0-9]{48})' ?>" maxlength="<?= $signup ? 6 : 48 ?>" required class="w-full rounded-lg border-slate-300">
                         <p class="mt-2 text-sm text-slate-600"><?= $signup ? 'Enter the six-digit code from your email.' : 'Enter the six-digit email code or the manual invitation code from your administrator.' ?></p>
                     </div>
                     <?php endif; ?>
                     <div>
-                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2" for="password-input">Password</label>
+                        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-700" for="password-input">Password</label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -430,7 +430,7 @@ $heroSlides = [$heroSlides[0]];
 
                     <?php if ($newPassword): ?>
                     <div>
-                        <label class="mb-2 block text-sm font-semibold" for="password-confirmation">Confirm password</label>
+                        <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-700" for="password-confirmation">Confirm password</label>
                         <div class="relative">
                             <input id="password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="<?= MIN_NEW_PASSWORD_LENGTH ?>" maxlength="1024" required class="w-full rounded-lg border-slate-300 py-3 pr-16 text-sm">
                             <button type="button" data-password-toggle aria-controls="password-confirmation" aria-label="Show password confirmation" class="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-dyci-blue hover:underline">Show</button>

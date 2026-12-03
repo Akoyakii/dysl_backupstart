@@ -110,7 +110,7 @@ require __DIR__ . '/config.php';
     <?php require __DIR__ . '/includes/header.php'; ?>
     <div class="space-y-5 p-4 md:p-8">
     <div class="flex flex-wrap items-end justify-between gap-4">
-        <h1 class="text-balance text-3xl font-black tracking-tight">User Management</h1>
+        <h1 class="text-balance text-3xl font-black tracking-tight text-slate-900 dark:text-white">User Management</h1>
         <a href="signup-requests" class="rounded-xl bg-dyci-blue px-4 py-3 text-sm font-bold text-white hover:bg-dyci-blueDark">Review signup requests</a>
     </div>
     <?php if ($notice): ?><p role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><?= userText($notice) ?></p><?php endif; ?>
@@ -122,23 +122,23 @@ require __DIR__ . '/config.php';
         </div>
     <?php endif; ?>
     <div class="rounded-2xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <form method="get" class="flex flex-wrap items-end gap-2">
-            <label class="min-w-0 flex-1 text-sm font-semibold">Search by email
+        <form method="get" class="flex flex-wrap items-end gap-3">
+            <label class="min-w-0 flex-1 text-sm font-semibold text-slate-700 dark:text-slate-200">Search by email
                 <input type="search" name="q" value="<?= userText($search) ?>" maxlength="254" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 font-normal dark:border-slate-700 dark:bg-slate-800">
             </label>
-            <button class="rounded-xl border px-3 py-2 text-sm font-semibold dark:border-slate-700">Search</button>
+            <button class="rounded-xl border border-dyci-blue/20 px-4 py-2.5 text-sm font-bold text-dyci-blue transition hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-800">Search</button>
         </form>
     </div>
     <section class="overflow-hidden rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900" aria-label="Registered accounts">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th scope="col" class="px-5 py-4">Email</th><th scope="col" class="px-5 py-4">Role</th><th scope="col" class="px-5 py-4">Status</th><th scope="col" class="px-5 py-4">Manage access</th></tr></thead>
+                <thead class="bg-blue-50/80 text-xs font-bold uppercase tracking-wide text-dyci-blue dark:bg-slate-800 dark:text-blue-200"><tr><th scope="col" class="px-5 py-4">Email</th><th scope="col" class="px-5 py-4">Role</th><th scope="col" class="px-5 py-4">Status</th><th scope="col" class="px-5 py-4">Manage access</th></tr></thead>
                 <tbody>
                     <?php foreach ($accounts as $user):
                         $state = $user['disabled_at'] ? 'Disabled' : ($user['pending'] ? 'Pending approval' :
                             (!$user['verified_at'] || !$user['has_password'] ? 'Awaiting activation' : 'Active'));
                         ?>
-                        <tr class="border-t dark:border-slate-800">
+                        <tr class="border-t border-slate-100 transition-colors hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-slate-800/70">
                             <th scope="row" class="p-4 font-semibold"><?= userText($user['email']) ?></th>
                             <td class="p-4"><?= userText(accountRoleLabel($user['role'])) ?></td>
                             <td class="p-4"><?= userText($state) ?></td>
@@ -148,9 +148,9 @@ require __DIR__ . '/config.php';
                                         <input type="hidden" name="csrf" value="<?= userText($csrf) ?>">
                                         <input type="hidden" name="id" value="<?= (int) $user['id'] ?>">
                                         <input type="hidden" name="version" value="<?= (int) $user['access_version'] ?>">
-                                        <button name="action" value="toggle" class="rounded-lg border px-3 py-1.5 font-semibold dark:border-slate-700"><?= $state === 'Disabled' ? 'Enable' : 'Disable' ?></button>
+                                        <button name="action" value="toggle" class="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold transition hover:border-dyci-blue hover:bg-blue-50 dark:border-slate-700 dark:hover:bg-slate-800"><?= $state === 'Disabled' ? 'Enable' : 'Disable' ?></button>
                                         <?php if ($state === 'Active'): ?>
-                                            <button name="action" value="temporary-password" class="rounded-lg border px-3 py-1.5 font-semibold text-dyci-blue dark:border-slate-700 dark:text-blue-300">Temporary password</button>
+                                            <button name="action" value="temporary-password" class="rounded-lg border border-dyci-blue/20 px-3 py-1.5 font-semibold text-dyci-blue transition hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-800">Temporary password</button>
                                         <?php endif; ?>
                                     </form>
                                 <?php elseif ($state === 'Pending approval'): ?><a class="font-semibold text-dyci-blue" href="signup-requests">Review signup</a>

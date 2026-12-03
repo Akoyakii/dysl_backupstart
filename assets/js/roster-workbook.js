@@ -1,4 +1,4 @@
-function buildRosterWorkbook(rows, sheetName = "Scholarship Roster") {
+function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline = "none") {
     const namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -14,6 +14,31 @@ function buildRosterWorkbook(rows, sheetName = "Scholarship Roster") {
         }
         return name;
     };
+    let sparklineXml = "";
+    if (["bars", "trend"].includes(sparkline) && rows.length > 1) {
+        const dimensions = new Set(["Scholarship", "Group code", "School year", "College / department",
+            "Total assignments", "Total discount impact (PHP)"]);
+        const series = rows[0].flatMap((field, index) => dimensions.has(field) ? [] : [index]);
+        if (series.length >= 2) {
+            const destination = columnName(rows[0].length);
+            const first = columnName(series[0]);
+            const last = columnName(series.at(-1));
+            const sheet = xmlText(sheetName.replaceAll("'", "''"));
+            const points = rows.slice(1).map((_, index) => {
+                const row = index + 2;
+                return `<x14:sparkline><xm:f>'${sheet}'!${first}${row}:${last}${row}</xm:f><xm:sqref>${destination}${row}</xm:sqref></x14:sparkline>`;
+            }).join("");
+            sparklineXml = `<extLst><ext uri="{05C60535-1F16-4FD2-B633-F4F36F0B64E0}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">
+                <x14:sparklineGroups xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">
+                    <x14:sparklineGroup type="${sparkline === "bars" ? "column" : "line"}" displayEmptyCellsAs="gap">
+                        <x14:colorSeries rgb="FF1A3B9C"/><x14:sparklines>${points}</x14:sparklines>
+                    </x14:sparklineGroup>
+                </x14:sparklineGroups></ext></extLst>`;
+            rows = [[...rows[0], "Trend"], ...rows.slice(1).map(row => [
+                ...row.map((value, index) => series.includes(index) && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value), ""
+            ])];
+        }
+    }
     const range = "A1:" + columnName(rows[0].length - 1) + rows.length;
     const columns = rows[0].map((field, index) =>
         `<col min="${index + 1}" max="${index + 1}" width="${widths[field] || 24}" customWidth="1"/>`).join("");
@@ -44,7 +69,7 @@ function buildRosterWorkbook(rows, sheetName = "Scholarship Roster") {
                 <pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>
                 <selection pane="bottomLeft" activeCell="A2" sqref="A2"/>
             </sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/>
-            <cols>${columns}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="${range}"/>
+            <cols>${columns}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="${range}"/>${sparklineXml}
         </worksheet>`,
         "xl/styles.xml": `<styleSheet xmlns="${namespace}">
             <fonts count="2"><font><sz val="11"/><color rgb="FF182332"/><name val="Calibri"/></font>

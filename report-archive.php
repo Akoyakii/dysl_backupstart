@@ -166,6 +166,7 @@ try {
         echo json_encode([
             'filename' => 'scholarhub-' . ($selected['report_type'] ?? $type) . '.xlsx',
             'rows' => [$snapshot['columns'], ...$snapshot['rows']],
+            'sparkline' => str_ends_with($selected['report_type'] ?? $type, '-matrix') ? ($snapshot['chart'] ?? 'none') : 'none',
         ], JSON_THROW_ON_ERROR);
         exit;
     }
@@ -589,8 +590,8 @@ async function downloadReportExcel(url, options, columns) {
     try {
         const response = await fetch(url, options);
         if (!response.ok) throw new Error();
-        const {filename, rows} = await response.json();
-        const file = buildRosterWorkbook(columns ? rows.map(row => columns.map(index => row[index])) : rows, "ScholarHub Report");
+        const {filename, rows, sparkline} = await response.json();
+        const file = buildRosterWorkbook(columns ? rows.map(row => columns.map(index => row[index])) : rows, "ScholarHub Report", sparkline);
         const link = document.createElement("a");
         link.href = URL.createObjectURL(file);
         link.download = filename;

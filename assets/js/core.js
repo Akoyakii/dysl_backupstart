@@ -212,7 +212,7 @@ async function submitScholar(e) {
         button.textContent = "Saving\u2026";
         try {
             const student = scholars.find(scholar => scholar.id === editId);
-            const status = f.get("status");
+            const status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Pending" : "Approved";
             const waivedRaw = (f.get("waivedAmount") || "").trim();
             const payload = {action: "edit-scholar", id: editId, name, scholarship: selected, status};
             if (waivedRaw !== "") payload.waivedAmount = Number(waivedRaw);
@@ -239,7 +239,7 @@ async function submitScholar(e) {
     let year = (f.get("year") || "").trim();
     let period = (f.get("period") || "").trim() || form.elements.namedItem("period").defaultValue;
     let semester = (f.get("semester") || "").trim();
-    let status = (f.get("status") || "").trim();
+    let status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Pending" : "Approved";
     let waivedRaw = (f.get("waivedAmount") || "").trim();
 
     if (!firstName || !lastName || !studentId || !course || !year || !period || !semester || !status) {
@@ -264,7 +264,7 @@ async function submitScholar(e) {
     let courseYear = course + " · " + year;
 
     let s = {
-        name: fullName, 
+        name: fullName, suffix: (f.get("suffix") || "").trim(),
         id: studentId, 
         course: courseYear, 
         ...(program ? {program} : {}),
@@ -404,7 +404,7 @@ function openModal(id){
     if (student) {
         form.elements.namedItem("editName").value = student.name;
         form.elements.namedItem("newId").value = student.id;
-        form.elements.namedItem("status").value = student.status;
+
         if (form.elements.namedItem("waivedAmount")) {
             form.elements.namedItem("waivedAmount").value = student.waivedAmount ?? "";
         }
@@ -603,9 +603,9 @@ function syncSystemSettings() {
         form.elements.namedItem("activeSemester").value = settings.activeSemester || "1st Semester";
         form.elements.namedItem("pageSize").value = settings.pageSize || "15";
         form.elements.namedItem("maxResidencyYears").value = settings.maxResidencyYears || "5";
-        form.elements.namedItem("inHouseDefaultStatus").value = settings.inHouseDefaultStatus || "Approved";
+
         form.elements.namedItem("workspaceSubtitle").value = settings.workspaceSubtitle || "Dr. Yanga Colleges Inc. · Internal scholarship records";
-        form.elements.namedItem("externalRequiresApproval").checked = settings.externalRequiresApproval !== "0";
+
     }
 }
 
@@ -620,9 +620,9 @@ async function submitSystemSettings(event) {
         activeSemester: f.get("activeSemester") || "1st Semester",
         pageSize: f.get("pageSize") || "15",
         maxResidencyYears: f.get("maxResidencyYears") || "5",
-        inHouseDefaultStatus: f.get("inHouseDefaultStatus") || "Approved",
+
         workspaceSubtitle: (f.get("workspaceSubtitle") || "").trim(),
-        externalRequiresApproval: form.elements.namedItem("externalRequiresApproval").checked ? "1" : "0",
+
     };
     button.disabled = true;
     const label = button.textContent;

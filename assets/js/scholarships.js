@@ -425,21 +425,9 @@ function updateSelectedScholarships(event, control) {
     }
     const form = document.getElementById("scholarForm");
     const waivedInput = form?.elements.namedItem("waivedAmount");
-    if (waivedInput && !selected.length) waivedInput.closest("label")?.classList.add("hidden");
-    if (form && selected.length) {
-        const hasTesOrTdp = selected.some(name => name === "TES" || name === "TDP");
-        const statusSelect = form.elements.namedItem("status");
-        if (waivedInput) waivedInput.closest("label")?.classList.toggle("hidden", !hasTesOrTdp);
-        const extRequiresApproval = window._systemSettings?.externalRequiresApproval !== "0";
-        if (statusSelect) {
-            const pending = statusSelect.querySelector('option[value="Pending"]') || [...statusSelect.options].find(option => option.textContent.trim() === "Pending");
-            if (pending) pending.disabled = !hasTesOrTdp;
-            if (!hasTesOrTdp || !statusSelect.value) {
-                statusSelect.value = "Approved";
-            } else if (!form.dataset.editId) {
-                statusSelect.value = extRequiresApproval ? "Pending" : "Approved";
-            }
-        }
+    if (waivedInput) {
+        waivedInput.disabled = !selected.some(name => ["TES", "TDP"].includes(name));
+        waivedInput.closest("label").classList.toggle("hidden", waivedInput.disabled);
     }
     const chosen = selected.map(name => byName.get(name)).filter(Boolean);
     document.querySelectorAll('input[name="scholarship[]"]').forEach(input => {

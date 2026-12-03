@@ -38,19 +38,11 @@ $backupList = array_slice($backupList, 0, 15);
             <label class="text-sm font-semibold">TES / TDP max residency (years)
                 <input name="maxResidencyYears" type="number" min="1" max="10" value="5" required class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal tabular-nums dark:border-slate-700 dark:bg-slate-800">
             </label>
-            <label class="text-sm font-semibold">Default in-house status
-                <select name="inHouseDefaultStatus" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800">
-                    <option value="Approved">Approved</option>
-                    <option value="Pending">Pending</option>
-                </select>
-            </label>
+
             <label class="text-sm font-semibold">Workspace subtitle
                 <input name="workspaceSubtitle" required maxlength="120" value="Dr. Yanga Colleges Inc. · Internal scholarship records" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800">
             </label>
-            <label class="flex items-center gap-2 text-sm font-semibold sm:col-span-2 lg:col-span-3">
-                <input name="externalRequiresApproval" type="checkbox" checked class="accent-dyci-blue">
-                <span>Require approval (default to Pending) for external grants (TES / TDP)</span>
-            </label>
+
             <div class="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-3">
                 <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white hover:bg-dyci-blueDark disabled:opacity-60">Save system settings</button>
                 <button type="button" data-click="resetSystemSettings" class="rounded-xl border px-4 py-2.5 text-sm font-bold hover:border-dyci-blue dark:border-slate-700">Reset to defaults</button>

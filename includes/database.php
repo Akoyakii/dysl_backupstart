@@ -70,6 +70,33 @@ function readRecords(PDO $db, bool $includeActivities = true): array
         }
         $records[$row['kind']][] = $record;
     }
+    $settings = readSystemSettings($db);
+    $activeYear = (int) substr($settings['activeSchoolYear'] ?: currentSchoolYear(), 0, 4);
+    $latest = [];
+    foreach ($records['discountHistory'] as $row) {
+        $id = $row['id'];
+        if ([(int) substr($row['year'], 0, 4), $row['semester']] > [(int) substr($latest[$id]['year'] ?? '', 0, 4), $latest[$id]['semester'] ?? '']) {
+            $latest[$id] = $row;
+        }
+    }
+    foreach ($records['scholars'] as &$student) {
+        $term = $latest[$student['id']] ?? [];
+        $year = (int) substr($student['period'] ?? '', 0, 4);
+        $semester = $student['semester'] ?? '';
+        $course = $student['course'];
+        $historyYear = (int) substr($term['year'] ?? '', 0, 4);
+        if ([$historyYear, $term['semester'] ?? ''] >= [$year, $semester]) {
+            $year = $historyYear;
+            $semester = $term['semester'] ?? '';
+            $course = $term['course'] ?? $course;
+        }
+        if ($year > 0 && $year < $activeYear && $semester === '2nd Semester'
+            && preg_match('/\b4th Year\s*$/i', $course)
+            && (int) substr($student['verifiedEnrollment']['year'] ?? '', 0, 4) <= $year) {
+            $student['enrollmentStatus'] = 'Graduated';
+        }
+    }
+    unset($student);
     return $records;
 }
 
@@ -127,7 +154,7 @@ function validateRecord(string $kind, array $record): array
         }
     }
     if ($kind === 'scholars') {
-        foreach (['email', 'phone', 'address'] as $field) {
+        foreach (['suffix', 'email', 'phone', 'address'] as $field) {
             if (array_key_exists($field, $record)) {
                 if (!is_string($record[$field]) || strlen($record[$field]) > 255 || preg_match('/[\x00-\x1F\x7F]/', $record[$field])) {
                     throw new InvalidArgumentException('The student contact information is invalid.');
@@ -136,6 +163,7 @@ function validateRecord(string $kind, array $record): array
             }
         }
     }
+    if (isset($record['suffix']) && (!is_string($record['suffix']) || preg_match('/\A.{0,24}\z/us', $record['suffix']) !== 1)) throw new InvalidArgumentException('Enter a suffix of up to 24 characters.');
     if ($kind === 'scholars' && array_key_exists('enrollmentStatus', $record)) {
         if (!in_array($record['enrollmentStatus'], ['', 'Regular', 'Not enrolled', 'Irregular', 'Transferee', 'Returning', 'Graduated', 'Inactive'], true)) {
             throw new InvalidArgumentException('Choose a valid enrollment status.');
@@ -429,6 +457,8 @@ function readSystemSettings(PDO $db): array
     if (strcasecmp(trim($settings['activeSemester']), 'summer') === 0) {
         $settings['activeSemester'] = defaultSystemSettings()['activeSemester'];
     }
+    $settings['externalRequiresApproval'] = '1';
+    $settings['inHouseDefaultStatus'] = 'Approved';
     return $settings;
 }
 
@@ -550,11 +580,6 @@ function saveSystemSettings(PDO $db, array $input): array
     if ($residency === false) {
         throw new InvalidArgumentException('TES / TDP maximum residency must be between 1 and 10 years.');
     }
-    $inHouseStatus = (string) ($input['inHouseDefaultStatus'] ?? $defaults['inHouseDefaultStatus']);
-    if (!in_array($inHouseStatus, ['Approved', 'Pending'], true)) {
-        throw new InvalidArgumentException('Choose Approved or Pending for in-house default status.');
-    }
-    $externalApproval = !empty($input['externalRequiresApproval']) && $input['externalRequiresApproval'] !== '0' ? '1' : '0';
     $subtitle = trim((string) ($input['workspaceSubtitle'] ?? ''));
     if ($subtitle === '' || strlen($subtitle) > 120 || preg_match('/[\x00-\x1F\x7F]/', $subtitle)) {
         throw new InvalidArgumentException('Enter a workspace subtitle up to 120 characters.');
@@ -565,8 +590,8 @@ function saveSystemSettings(PDO $db, array $input): array
         'activeSemester' => $semester,
         'pageSize' => $pageSize,
         'maxResidencyYears' => (string) $residency,
-        'inHouseDefaultStatus' => $inHouseStatus,
-        'externalRequiresApproval' => $externalApproval,
+        'inHouseDefaultStatus' => 'Approved',
+        'externalRequiresApproval' => '1',
         'workspaceSubtitle' => $subtitle,
     ];
     $before = readSystemSettings($db);
@@ -578,6 +603,10 @@ function saveSystemSettings(PDO $db, array $input): array
     $automaticYear = currentSchoolYear();
     if ($before['activeSemester'] !== $semester ||
         ($before['activeSchoolYear'] ?: $automaticYear) !== ($year ?: $automaticYear)) {
+        $graduate = $db->prepare("UPDATE records SET payload = JSON_SET(JSON_REMOVE(payload, '$.verifiedEnrollment'), '$.enrollmentStatus', 'Graduated') WHERE kind = 'scholars' AND student_id = ?");
+        foreach (readRecords($db, false)['scholars'] as $student) {
+            if (($student['enrollmentStatus'] ?? '') === 'Graduated') $graduate->execute([$student['id']]);
+        }
         $db->exec("UPDATE records SET payload = JSON_SET(JSON_REMOVE(payload, '$.verifiedEnrollment'),
             '$.enrollmentStatus', 'Not enrolled') WHERE kind = 'scholars'
             AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.enrollmentStatus')), '') NOT IN ('Graduated', 'Inactive')");
@@ -605,7 +634,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
         'status' => $request['status'] ?? null,
         'updated' => gmdate('Y-m-d H:i') . ' UTC',
     ]);
-    foreach (['email', 'phone', 'address'] as $field) {
+    foreach (['suffix', 'email', 'phone', 'address'] as $field) {
         if (!array_key_exists($field, $request)) continue;
         if (!is_string($request[$field])) throw new InvalidArgumentException('The student contact information is invalid.');
         $updated[$field] = trim($request[$field]);
@@ -613,6 +642,10 @@ function editScholarAssignments(PDO $db, array $request): ?array
             throw new InvalidArgumentException('Enter a valid student email address.');
         }
     }
+    $external = array_intersect(['TES', 'TDP'], (array) $updated['scholarship']);
+    $sameGrant = $external && array_intersect($external, $originalNames);
+    $updated['status'] = !$updated['scholarship'] ? 'Not assigned' : ($external ? ($sameGrant && $scholar['status'] === 'Approved' ? 'Approved' : 'Pending') : 'Approved');
+    if (!$sameGrant) unset($updated['waivedAmount']);
     if (array_key_exists('enrollmentStatus', $request)) $updated['enrollmentStatus'] = $request['enrollmentStatus'];
     if (array_key_exists('waivedAmount', $request)) {
         $updated['waivedAmount'] = $request['waivedAmount'];
@@ -643,7 +676,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
     }
     $identityChanged = $updated['name'] !== $scholar['name'];
     $profileChanged = false;
-    foreach (['email', 'phone', 'address', 'enrollmentStatus'] as $field) {
+    foreach (['suffix', 'email', 'phone', 'address', 'enrollmentStatus', 'waivedAmount'] as $field) {
         if (($updated[$field] ?? '') !== ($scholar[$field] ?? '')) $profileChanged = true;
     }
     if (!$assignmentsChanged && !$identityChanged && !$statusChanged && !$profileChanged) return null;
@@ -651,7 +684,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
     $save = $db->prepare('UPDATE records SET student_id = ?, payload = ? WHERE record_id = ?');
     if (!$assignmentsChanged) $updated['scholarship'] = $originalNames;
     $save->execute([$updated['id'], json_encode($updated, JSON_THROW_ON_ERROR), $row['record_id']]);
-    if ($assignmentsChanged) {
+    if ($assignmentsChanged || $statusChanged || array_key_exists('waivedAmount', $request)) {
         $saveHistory = $db->prepare('UPDATE records SET payload = ? WHERE record_id = ?');
         updateScholarDiscountHistory($db, $saveHistory, array_replace($updated, ['id' => $id]));
     }
@@ -696,6 +729,13 @@ function updateScholarDiscountHistory(PDO $db, PDOStatement $save, array $schola
             }
         } else {
             $payload['scholarships'] = $scholar['scholarship'];
+            $payload['status'] = $scholar['status'];
+            $payload['awardDetails'] = array_intersect_key($payload['awardDetails'] ?? [], array_flip($scholar['scholarship']));
+            foreach ($scholar['scholarship'] as $name) {
+                $payload['awardDetails'][$name]['status'] = hasTesOrTdp([$name]) ? $scholar['status'] : 'Approved';
+            }
+            unset($payload['waivedAmount']);
+            if (isset($scholar['waivedAmount'])) $payload['waivedAmount'] = $scholar['waivedAmount'];
         }
         $save->execute([json_encode($payload, JSON_THROW_ON_ERROR), $recordId]);
     }
@@ -707,6 +747,8 @@ function updateScholarDiscountHistory(PDO $db, PDOStatement $save, array $schola
             'id' => $scholar['id'], 'name' => $scholar['name'], 'year' => $year,
             'semester' => $semester, 'scholarships' => $scholar['scholarship'],
         ];
+        $payload['status'] = $scholar['status'];
+        if (isset($scholar['waivedAmount'])) $payload['waivedAmount'] = $scholar['waivedAmount'];
         if (isset($scholar['_sampleBatch'])) $payload['_sampleBatch'] = $scholar['_sampleBatch'];
         $insert = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');
         insertRecord($insert, 'discountHistory', $payload);
@@ -796,6 +838,7 @@ function newScholarRecords(array $scholar, ?PDO $db = null): array
         throw new InvalidArgumentException('Enter two consecutive years, such as 2026-2027.');
     }
     $scholar['period'] = $period;
+    $scholar['status'] = hasTesOrTdp((array) ($scholar['scholarship'] ?? [])) ? 'Pending' : 'Approved';
     $scholar = validateRecord('scholars', $scholar);
     $names = $scholar['scholarship'];
     $catalog = scholarshipCatalog($db);
@@ -812,11 +855,12 @@ function newScholarRecords(array $scholar, ?PDO $db = null): array
     }
     $historyEntry = [
         'id' => $scholar['id'], 'name' => $scholar['name'], 'year' => $period,
-        'semester' => $scholar['semester'] ?? '1st Semester', 'scholarships' => $names,
+        'semester' => $scholar['semester'] ?? '1st Semester', 'scholarships' => $names, 'status' => $scholar['status'],
     ];
     foreach ($catalog as $item) {
         if (in_array($item[0], $names, true)) {
-            $historyEntry['awardDetails'][$item[0]] = ['coverage' => $item[3], 'benefit' => $item[4]];
+            $historyEntry['awardDetails'][$item[0]] = ['coverage' => $item[3], 'benefit' => $item[4],
+                'status' => hasTesOrTdp([$item[0]]) ? 'Pending' : 'Approved'];
         }
     }
     if (isset($scholar['waivedAmount'])) {
@@ -979,6 +1023,7 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
             $ordinal = match ($level) { 1 => '1st', 2 => '2nd', 3 => '3rd', default => $level . 'th' };
             $student = [
                 'id' => $id, 'name' => $last . ', ' . trim($first . ' ' . $field('middle_name')),
+                'suffix' => $field('suffix'),
                 'course' => $department . " \u{00B7} " . $ordinal . ' Year', 'program' => $field('program_code') ?: $field('program'),
                 'period' => $year, 'semester' => $term, 'scholarship' => [], 'status' => 'Not assigned',
                 'updated' => gmdate('Y-m-d H:i') . ' UTC',
@@ -1022,10 +1067,10 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
             if (canonicalReportYear($row['year'] ?? '') !== $previousYear || ($row['semester'] ?? '') !== $previousTerm) continue;
             $currentIsSource = canonicalReportYear($student['period'] ?? '') === $previousYear && ($student['semester'] ?? '') === $previousTerm;
             foreach ($row['scholarships'] ?? [] as $name) {
-                $oldStatus = $row['awardDetails'][$name]['status'] ?? $row['status'] ??
-                    ($currentIsSource && in_array($name, $student['scholarship'] ?? [], true) ? $student['status'] : '');
+                $oldStatus = !hasTesOrTdp([$name]) ? 'Approved' : ($row['awardDetails'][$name]['status'] ?? $row['status'] ??
+                    ($currentIsSource && in_array($name, $student['scholarship'] ?? [], true) ? $student['status'] : ''));
                 if ($oldStatus !== 'Approved' || !isset($byName[$name]) || !empty($byName[$name][6]) ||
-                    ($decision === '' && ($settings['externalRequiresApproval'] !== '1' || !hasTesOrTdp([$name])))) {
+                    ($decision === '' && !hasTesOrTdp([$name]))) {
                     $needsReview = true;
                     continue;
                 }
@@ -1049,7 +1094,7 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         }
         $details = [];
         foreach ($names as $name) {
-            $status = $settings['externalRequiresApproval'] === '1' && hasTesOrTdp([$name])
+            $status = hasTesOrTdp([$name])
                 ? 'Pending' : 'Approved';
             $insert->execute([$id, $student['name'], $student['course'], $name, $year, $term, $status, $previousYear, $previousTerm]);
             $details[$name] = ['status' => $status, 'coverage' => $byName[$name][3], 'benefit' => $byName[$name][4]];

@@ -15,7 +15,7 @@ function formatScholarPhone(value) {
     return match ? `+63 ${match[1]} ${match[2]} ${match[3]}` : phone;
 }
 
-function displayScholarName(name) {
+function displayScholarName(name, suffix = "") {
     const parts = String(name || "").split(",");
     if (parts.length < 2) return String(name || "—");
     const last = parts[0].trim();
@@ -24,7 +24,7 @@ function displayScholarName(name) {
     const first = given.shift();
     const middle = given.map(value => value.replace(/\W/g, "").charAt(0).toUpperCase()).filter(Boolean).map(initial => `${initial}.`);
     const family = last;
-    return [first, ...middle, family].filter(Boolean).join(" ");
+    return [first, ...middle, family, suffix].filter(Boolean).join(" ");
 }
 
 function scholarPeriod(scholar, history) {
@@ -146,7 +146,7 @@ function renderScholars(){
         let names = scholarshipNames(s);
         
         return `<tr class="border-t dark:border-slate-800 ${review ? "bg-amber-50 dark:bg-amber-950/40" : ""}">
-            <td class="px-5 py-4"><b>${escapeHtml(displayScholarName(s.name))}</b><div class="text-xs tabular-nums text-slate-600 dark:text-slate-400">${escapeHtml(s.id)}</div>${review ? `<small class="inline-block rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">${escapeHtml(review)}</small>` : ""}</td>
+            <td class="px-5 py-4"><b>${escapeHtml(displayScholarName(s.name, s.suffix))}</b><div class="text-xs tabular-nums text-slate-600 dark:text-slate-400">${escapeHtml(s.id)}</div>${review ? `<small class="inline-block rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">${escapeHtml(review)}</small>` : ""}</td>
             <td class="px-5 py-4">${escapeHtml(s.course)}${s.program ? ` <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">${escapeHtml(s.program)}</span>` : ""}<div class="mt-1 text-xs text-slate-600 dark:text-slate-300">${escapeHtml([year, semester].filter(Boolean).join(" · ") || "School period not recorded")}</div></td>
             <td class="px-5 py-4"><div class="flex flex-wrap gap-1.5">${names.map(n => `<span class="rounded-full bg-dyci-blue/10 px-2 py-1 text-xs font-bold text-dyci-blue dark:bg-dyci-blue/30 dark:text-blue-300">${escapeHtml(n)}</span>`).join("")}</div></td>
             <td class="px-5 py-4">${scholarStatus(s.status)}</td>
@@ -181,7 +181,7 @@ function renderRecent(){
         <button type="button" data-click="openRecentScholar" data-student-id="${escapeHtml(s.id)}" ${s.saving ? "disabled" : ""}
             class="recent-scholar-row group flex w-full items-center justify-between gap-4 border-b p-5 text-left last:border-b-0 dark:border-slate-800">
             <span class="min-w-0">
-                <span class="block font-bold text-dyci-blue group-hover:underline group-disabled:no-underline dark:text-blue-300">${escapeHtml(displayScholarName(s.name))}</span>
+                <span class="block font-bold text-dyci-blue group-hover:underline group-disabled:no-underline dark:text-blue-300">${escapeHtml(displayScholarName(s.name, s.suffix))}</span>
                 <span class="block text-xs text-slate-500">${escapeHtml(s.id)} · ${escapeHtml(s.course)}</span>
                 <span class="mt-1 block text-xs text-dyci-blue dark:text-blue-400">${escapeHtml(scholarshipNames(s).join(" · "))}</span>
             </span>
@@ -209,7 +209,8 @@ function openViewModal(id) {
     const student = scholars.find(s => s.id === id);
     if (!student) return;
 
-    document.getElementById("viewName").textContent = student.name;
+    document.getElementById("viewName").textContent = [student.name, student.suffix].filter(Boolean).join(" ");
+    document.getElementById("viewSuffix").textContent = student.suffix || "\u2014";
     const nameParts = String(student.name || "").split(",");
     const firstAndMiddle = (nameParts[1] || "").trim().split(/\s+/);
     document.getElementById("viewFirstName").textContent = firstAndMiddle[0] || "—";
@@ -269,12 +270,13 @@ function editViewScholar() {
     if (!student) return;
     const nameParts = String(student.name || "").split(",");
     const given = (nameParts[1] || "").trim().split(/\s+/);
-    const fields = {viewFirstName: given.shift() || "", viewMiddleName: given.join(" "), viewLastName: (nameParts[0] || "").trim(), viewEmail: student.email || "", viewPhone: student.phone || "", viewAddress: student.address || ""};
+    const fields = {viewSuffix: student.suffix || "", viewFirstName: given.shift() || "", viewMiddleName: given.join(" "), viewLastName: (nameParts[0] || "").trim(), viewEmail: student.email || "", viewPhone: student.phone || "", viewAddress: student.address || ""};
     Object.entries(fields).forEach(([elementId, value]) => {
         const element = document.getElementById(elementId);
         if (!element) return;
         element.innerHTML = `<input type="${elementId === "viewEmail" ? "email" : elementId === "viewPhone" ? "tel" : "text"}" aria-label="${element.previousElementSibling.textContent}" data-view-edit-field="${elementId}" value="${escapeHtml(value)}" class="w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800">`;
         const input = element.firstElementChild;
+        if (elementId === "viewSuffix") input.maxLength = 24;
         const format = {viewEmail: formatScholarEmail, viewPhone: formatScholarPhone}[elementId];
         if (format) {
             input.value = format(input.value);
@@ -316,7 +318,7 @@ async function saveViewEdit() {
     if (!first || !last) { showToast("Enter a valid name."); return; }
     try {
         const name = `${last}, ${first}${middle ? ` ${middle}` : ""}`;
-        await requestRecords({action: "edit-scholar", id, name, email, phone, address, enrollmentStatus, scholarship: scholarshipNames(student), status: student.status}, {...student, name, email, phone, address, enrollmentStatus});
+        await requestRecords({action: "edit-scholar", id, name, suffix: value("viewSuffix"), email, phone, address, enrollmentStatus, scholarship: scholarshipNames(student), status: student.status}, {...student, name, email, phone, address, enrollmentStatus});
         closeViewModal();
         showToast("Student details saved.");
     } catch (error) { showToast(error.message); }
@@ -350,12 +352,14 @@ function showViewHistoryPeriod(student, history, period, current, order) {
     const isCurrent = !period || (period.year === current.year && period.term === current.semester);
     const rows = period ? history.filter(row => normalizeSchoolYear(row.year) === period.year &&
         (row.semester || "") === period.term) : [];
-    const record = rows[0];
+
     const names = rows.length ? [...new Set(rows.flatMap(row => row.scholarships || []))]
         : isCurrent ? scholarshipNames(student) : [];
-    const amount = record?.waivedAmount != null ? new Intl.NumberFormat("en-PH", {
+    const grantRow = rows.find(row => row.waivedAmount != null && row.waivedAmount !== "" && row.scholarships?.some(name => ["TES", "TDP"].includes(name)));
+    const waiver = grantRow?.waivedAmount ?? (isCurrent ? student.waivedAmount : null);
+    const amount = waiver != null && waiver !== "" ? new Intl.NumberFormat("en-PH", {
         style: "currency", currency: "PHP"
-    }).format(record.waivedAmount) : "—";
+    }).format(waiver) : "—";
     const statusFor = name => {
         if (!["TES", "TDP"].includes(name)) return "Approved";
         const source = rows.find(row => row.scholarships?.includes(name));
@@ -385,6 +389,7 @@ function showViewHistoryPeriod(student, history, period, current, order) {
                 <span><span class="text-slate-500">${type}:</span> <b>${escapeHtml(name)}</b></span>
                 ${scholarStatus(status)}
             </div>
+            ${type === "External" ? `<div class="mt-1 text-xs">Amount waived: <b>${escapeHtml(amount)}</b></div>` : ""}
             <div class="mt-1 text-xs text-slate-500">First recorded: ${escapeHtml(term)}</div>
             <div class="mt-1 text-xs">Coverage: ${escapeHtml(fees.join(" · ") || "Not recorded")}</div>
             ${award?.benefit ? `<div class="mt-1 text-xs">Benefit: ${escapeHtml(award.benefit)}</div>` : ""}
@@ -394,7 +399,7 @@ function showViewHistoryPeriod(student, history, period, current, order) {
         <h3 class="font-bold">Scholarship summary</h3>
         ${awards ? `<ul class="mt-3 space-y-3">${awards}</ul>` : '<p class="mt-3 text-slate-500">No scholarships recorded for this term.</p>'}
         <dl class="mt-3 space-y-2 border-t pt-3 text-xs dark:border-slate-700">
-            <div class="flex justify-between gap-3"><dt>Amount waived</dt><dd class="font-bold tabular-nums">${escapeHtml(amount)}</dd></div>
+
             ${names.some(name => ["TES", "TDP"].includes(name) && statusFor(name) === "Approved")
                 ? '<div class="flex justify-between gap-3"><dt>Authorization</dt><dd class="font-semibold text-emerald-700 dark:text-emerald-300">Disbursement authorized</dd></div>' : ""}
         </dl>
@@ -623,7 +628,7 @@ function reviewRenewalStudents(form, enrolled) {
         row.className = "rounded-xl border bg-white p-3 dark:border-slate-700 dark:bg-slate-900";
         const summary = document.createElement("summary");
         summary.className = "cursor-pointer text-sm font-semibold";
-        summary.textContent = displayScholarName(student.name) + " | " + id;
+        summary.textContent = displayScholarName(student.name, student.suffix) + " | " + id;
         row.append(summary);
         const current = document.createElement("p");
         current.className = "my-2 text-xs text-slate-500";
@@ -715,7 +720,7 @@ function renderRenewalStudentMatches() {
         button.dataset.click = "addRenewalStudent";
         button.dataset.studentId = student.id;
         button.disabled = selected.has(student.id) || !/^\d{4}-\d{5}$/.test(student.id);
-        button.textContent = `${student.id} · ${displayScholarName(student.name)}${selected.has(student.id) ? " · Added" : button.disabled ? " · Unsupported ID format" : ""}`;
+        button.textContent = `${student.id} · ${displayScholarName(student.name, student.suffix)}${selected.has(student.id) ? " · Added" : button.disabled ? " · Unsupported ID format" : ""}`;
         output.append(button);
     }
 }
@@ -741,7 +746,7 @@ function renderImportedRenewalReview(form, assigned) {
         button.dataset.click = "addRenewalStudent";
         button.dataset.reviewImport = "true";
         button.dataset.studentId = student.id;
-        button.textContent = displayScholarName(student.name) + " (" + student.id + ") - " +
+        button.textContent = displayScholarName(student.name, student.suffix) + " (" + student.id + ") - " +
             (selected.has(student.id) ? "Continue assigning" : "Assign scholarships");
         return button;
     }));

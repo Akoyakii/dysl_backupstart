@@ -14,8 +14,14 @@ $moreBackups = count($backupList) > 15;
 $backupList = array_slice($backupList, 0, 15);
 ?>
 <section id="settings" class="view" hidden style="display:none">
-    <h1 class="text-balance text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl">Settings &amp; Administration</h1>
-    <?php if (false): ?><div class="mb-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <header class="mb-6 border-b border-dyci-gold pb-5 sm:mb-8">
+        <p class="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-dyci-blue dark:text-blue-300">
+            <span class="h-2 w-2 rounded-full bg-dyci-gold"></span> Administration
+        </p>
+        <h1 class="text-balance text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl">Settings &amp; Administration</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Manage staff access and protect your scholarship records with database backups.</p>
+    </header>
+    <?php if (false): ?><div class="mb-6 rounded-2xl border border-l-4 border-l-dyci-gold bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <h2 class="text-lg font-bold">System settings</h2>
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Configure active academic period, pagination, scholarship rules, and workspace defaults.</p>
         <form id="systemSettingsForm" data-submit="submitSystemSettings" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -50,7 +56,7 @@ $backupList = array_slice($backupList, 0, 15);
         </form>
     </div>
     </div><?php endif; ?>
-    <div class="mb-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+    <div class="mb-6 rounded-2xl border border-l-4 border-l-dyci-gold bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <h2 class="text-lg font-bold">Staff data entry lock</h2>
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Lock staff data entry during reporting periods or at the end of a semester so staff cannot add or edit records. Administrators retain full access.</p>
         <div class="mt-4 flex flex-wrap items-center gap-4">

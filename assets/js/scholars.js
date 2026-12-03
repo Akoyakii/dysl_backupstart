@@ -210,6 +210,7 @@ function openViewModal(id) {
     if (!student) return;
 
     document.getElementById("viewName").textContent = [student.name, student.suffix].filter(Boolean).join(" ");
+    document.getElementById("viewInitials").textContent = student.name.split(",").map(part => part.trim().charAt(0)).reverse().join("").toUpperCase();
     document.getElementById("viewSuffix").textContent = student.suffix || "\u2014";
     const nameParts = String(student.name || "").split(",");
     const firstAndMiddle = (nameParts[1] || "").trim().split(/\s+/);
@@ -503,7 +504,7 @@ function paymentAssessment(lines, discounts, usesReference) {
     const headers = ["Fee / installment", "Original fee", "Discount", "Paid", "Balance"];
     const display = [...groups].map(([category, items]) => {
         const [original, payments, change] = totals(items);
-        const cells = values => values.map(value => `<td class="whitespace-nowrap px-3 py-2 text-right">${money(value)}</td>`).join("");
+        const cells = values => values.map(value => `<td class="whitespace-nowrap border border-white px-3 py-2 text-right dark:border-slate-700">${money(value)}</td>`).join("");
         return `<details class="group border-t dark:border-slate-700">
             <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50 focus-visible:outline-offset-[-3px] dark:hover:bg-slate-800 sm:px-5">
                 <span class="min-w-0 flex-1"><strong class="block text-sm">${escapeHtml(category)}</strong>
@@ -511,10 +512,10 @@ function paymentAssessment(lines, discounts, usesReference) {
                 <span class="text-sm font-bold tabular-nums">${money(original + change - payments)}</span>
                 <span aria-hidden="true" class="mr-1 h-2 w-2 rotate-45 border-b-2 border-r-2 text-slate-500 group-open:rotate-[225deg]"></span>
             </summary>
-            <div class="overflow-x-auto border-t dark:border-slate-700"><table aria-label="${escapeHtml(category)} fee breakdown" class="w-full text-sm tabular-nums">
-                <thead class="bg-slate-50 dark:bg-slate-800"><tr>${headers.map((label, index) => `<th scope="col" class="px-3 py-2 ${index ? "text-right" : "text-left"}">${label}</th>`).join("")}</tr></thead>
-                <tbody>${items.map(line => `<tr class="border-t dark:border-slate-700"><th scope="row" class="px-3 py-2 text-left font-medium">${escapeHtml(line.name)}${line.note ? `<small class="block font-normal">${escapeHtml(line.note)}</small>` : ""}</th>${cells([line.fee, -line.adjustment, line.paid, line.fee + line.adjustment - line.paid])}</tr>`).join("")}</tbody>
-                <tfoot><tr class="border-t font-semibold dark:border-slate-700"><th scope="row" class="px-3 py-2 text-left">Total</th>${cells([original, -change, payments, original + change - payments])}</tr></tfoot>
+            <div class="overflow-x-auto border-t dark:border-slate-700"><table aria-label="${escapeHtml(category)} fee breakdown" class="w-full border-collapse text-sm tabular-nums">
+                <thead class="bg-blue-950 text-white dark:bg-blue-950"><tr>${headers.map((label, index) => `<th scope="col" class="border border-blue-800 px-3 py-2.5 ${index ? "text-right" : "text-left"}">${label}</th>`).join("")}</tr></thead>
+                <tbody>${items.map((line, index) => `<tr class="${index % 2 === 0 ? "bg-indigo-200 dark:bg-indigo-950/60" : "bg-white dark:bg-slate-900"}"><th scope="row" class="border border-white px-3 py-2 text-left font-medium dark:border-slate-700">${escapeHtml(line.name)}${line.note ? `<small class="block font-normal">${escapeHtml(line.note)}</small>` : ""}</th>${cells([line.fee, -line.adjustment, line.paid, line.fee + line.adjustment - line.paid])}</tr>`).join("")}</tbody>
+                <tfoot><tr class="bg-indigo-200 font-bold dark:bg-indigo-950/80"><th scope="row" class="border border-white px-3 py-2 text-left dark:border-slate-700">Total</th>${cells([original, -change, payments, original + change - payments])}</tr></tfoot>
             </table></div>
         </details>`;
     }).join("");

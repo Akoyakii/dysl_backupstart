@@ -149,7 +149,7 @@ function renderScholarships(){
     const container = document.getElementById("scholarshipCards");
 
     container.className = isList
-        ? "block divide-y overflow-hidden rounded-2xl border bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+        ? "grid gap-2 [&>details]:overflow-hidden [&>details]:rounded-xl [&>details]:border [&>details]:border-slate-200 [&>details]:bg-white dark:[&>details]:border-slate-700 dark:[&>details]:bg-slate-900"
         : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3";
 
     if (isList) {
@@ -163,16 +163,15 @@ function renderScholarships(){
             const detail = scholarshipLibraryDetails(s);
             const isDisabled = Boolean(s[6]);
             return `<details class="group ${isDisabled ? "opacity-60" : ""}">
-                <summary class="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:hover:bg-slate-800/60">
-                <span class="text-xs font-black uppercase tracking-widest text-slate-400">${escapeHtml(s[0].replace(/\s*\d.*$/, "").slice(0, 8))}</span>
+                <summary class="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:hover:bg-slate-800/60">
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-baseline gap-2">
                         <span class="truncate font-bold">${escapeHtml(s[7] || s[0])}</span>
-                        <span class="text-xs text-slate-500">${escapeHtml(scholarshipLibraryGroup(s))}</span>
+                        <span class="text-xs text-slate-500">${escapeHtml(detail.name)}</span>
                         ${isDisabled ? `<span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">Disabled</span>` : ""}
                     </div>
                 </div>
-                <div class="flex items-center gap-3"><span class="text-xs text-slate-500">${escapeHtml(s[4])}</span><span aria-hidden="true" class="text-slate-400 transition-transform group-open:rotate-180">⌄</span></div>
+                <div class="flex items-center gap-3"><span class="rounded-lg bg-blue-50 px-3 py-1 text-sm font-bold tabular-nums text-dyci-blue dark:bg-slate-800 dark:text-white">${escapeHtml(s[4])}</span><span aria-hidden="true" class="text-slate-400 transition-transform group-open:rotate-180">⌄</span></div>
                 </summary>
                 <div class="grid gap-4 border-t bg-slate-50/60 px-5 pb-5 pt-4 text-sm dark:border-slate-800 dark:bg-slate-800/30 md:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)]">
                     <div><p class="font-bold">${escapeHtml(detail.name)}</p><p class="mt-2 text-sm text-slate-500">${escapeHtml(detail.description)}</p></div>

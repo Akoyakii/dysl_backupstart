@@ -277,10 +277,10 @@ require __DIR__ . '/config.php';
         </a>
         <h1 class="text-balance text-3xl font-black tracking-tight">Report workspace</h1>
     </div>
-    <div class="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]"><section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div class="flex items-center justify-between gap-3"><h2 class="font-bold">Build a report</h2><a href="#saved-reports" class="text-sm font-semibold text-dyci-blue dark:text-white">Saved reports &darr;</a></div>
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(18rem,23rem)_minmax(0,1fr)]"><section class="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex items-center justify-between gap-3"><h2 class="text-xl font-black text-dyci-blue dark:text-white">Build a report</h2><a href="#saved-reports" class="text-sm font-semibold text-dyci-blue dark:text-white">Saved reports &darr;</a></div>
         <p class="mt-1 text-sm text-slate-600">Changes update the preview automatically.</p>
-        <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <form id="report-builder" method="post" action="report-archive#report-preview" class="mt-4 flex min-w-0 flex-col gap-4">
             <input type="hidden" name="csrf" value="<?= reportText($csrf) ?>">
             <label class="text-sm font-semibold">Report
                 <select name="type" class="mt-1 block w-full rounded-xl border px-3 py-2">

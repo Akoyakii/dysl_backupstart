@@ -23,42 +23,7 @@ function scholarshipCodeDescription(name) {
     return SCHOLARSHIP_CODE_DESCRIPTIONS[code] || "";
 }
 
-function renderTermFollowUp() {
-    const checklist = document.getElementById("termChecklist");
-    if (!checklist) return;
-    const input = document.getElementById("grantReminderDays");
-    if (!input.oninput) {
-        try { input.value = localStorage.getItem("grantReminderDays") || 14; } catch {}
-        input.oninput = () => {
-            try { localStorage.setItem("grantReminderDays", input.value); } catch {}
-            renderTermFollowUp();
-        };
-    }
-    const settings = window._systemSettings || {};
-    const year = Number(new Intl.DateTimeFormat("en", {year: "numeric", timeZone: "Asia/Manila"}).format(new Date()));
-    const activeYear = normalizeSchoolYear(settings.activeSchoolYear || (year + "-" + (year + 1)));
-    const activeTerm = settings.activeSemester || "1st Semester";
-    const matches = (year, term) => normalizeSchoolYear(year) === activeYear && term === activeTerm;
-    const assigned = new Set(discountHistory.filter(row => matches(row.year, row.semester) && row.scholarships?.length).map(row => row.id));
-    const current = scholars.filter(s => !["Graduated", "Inactive"].includes(s.enrollmentStatus));
-    const verified = current.filter(s => matches(s.verifiedEnrollment?.year, s.verifiedEnrollment?.semester));
-    const pending = current.filter(s => s.status === "Pending" && scholarshipNames(s).some(name => ["TES", "TDP"].includes(name)));
-    const tasks = [
-        [verified.length + " students verified for the active term ? Import roster or confirm enrollment", "renewals"],
-        [verified.filter(s => !assigned.has(s.id) && !(matches(s.period, s.semester) && scholarshipNames(s).length)).length + " verified students still need scholarship assignments", "renewals"],
-        [pending.filter(s => matches(s.period, s.semester)).length + " active-term grant decisions pending", "scholars"]
-    ];
-    checklist.innerHTML = tasks.map(([label, view]) => '<li><a class="underline" href="index#' + view + '">' + escapeHtml(label) + '</a></li>').join("");
-    const days = Math.min(365, Math.max(1, Number(input.value) || 14));
-    const overdue = pending.map(s => [s, Math.floor((Date.now() - Date.parse(s.updated || "")) / 86400000)])
-        .filter(([, age]) => age >= days).sort((a, b) => b[1] - a[1]);
-    document.getElementById("grantReminders").innerHTML = overdue.length ? overdue.map(([s, age]) =>
-        '<li><button type="button" class="underline" data-click="openRecentScholar" data-student-id="' + escapeHtml(s.id) + '">' +
-        escapeHtml(s.name) + ' ? ' + age + ' days since last update</button></li>').join("") : "<li>No pending grant records meet this reminder threshold.</li>";
-}
-
 function renderDashboardMetrics() {
-    renderTermFollowUp();
 
     const statuses = ["Approved", "Pending", "Not Approved"];
     const counts = new Map(statuses.map(status => [status, 0]));

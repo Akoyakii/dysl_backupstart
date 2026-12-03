@@ -275,9 +275,21 @@ function editViewScholar() {
     Object.entries(fields).forEach(([elementId, value]) => {
         const element = document.getElementById(elementId);
         if (!element) return;
+        if (elementId === "viewSuffix") {
+            const select = document.getElementById("scholarSuffix").cloneNode(true);
+            select.removeAttribute("id");
+            select.dataset.viewEditField = elementId;
+            select.setAttribute("aria-label", "Suffix");
+            select.className = "w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800";
+            if (value && !Array.from(select.options).some(option => option.value === value)) {
+                select.add(new Option(value, value));
+            }
+            select.value = value;
+            element.replaceChildren(select);
+            return;
+        }
         element.innerHTML = `<input type="${elementId === "viewEmail" ? "email" : elementId === "viewPhone" ? "tel" : "text"}" aria-label="${element.previousElementSibling.textContent}" data-view-edit-field="${elementId}" value="${escapeHtml(value)}" class="w-full rounded-lg border bg-white px-2 py-1 font-bold dark:border-slate-700 dark:bg-slate-800">`;
         const input = element.firstElementChild;
-        if (elementId === "viewSuffix") input.maxLength = 24;
         const format = {viewEmail: formatScholarEmail, viewPhone: formatScholarPhone}[elementId];
         if (format) {
             input.value = format(input.value);

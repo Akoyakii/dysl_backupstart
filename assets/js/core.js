@@ -66,6 +66,7 @@ function bindRecordControls() {
             saveViewEdit,
             dashboardCardNav: (_event, button) => dashboardCardNav(button.dataset.target, button.dataset.filter),
             closeDashboardChartDetails: () => document.getElementById("dashboardChartDialog")?.close(),
+            selectProgramDepartment: (_event, button) => selectProgramDepartment(button.dataset.departmentId),
             toggleAcademicItem: (_event, button) => toggleAcademicItem(button.dataset.kind, button.dataset.id, button.dataset.disabled === "true"),
             deleteAcademicItem: (_event, button) => deleteAcademicItem(button.dataset.kind, button.dataset.id),
             setScholarshipView: (_event, button) => setScholarshipView(button.dataset.mode),
@@ -79,6 +80,7 @@ function bindRecordControls() {
             renderRenewalStudentMatches,
             renderAnalytics, renderActivity, renderScholars, renderScholarships, updateSelectedScholarships, updateScholarshipBenefitInput,
             renderScholarshipUsageDetails: () => renderScholarshipUsageDetails(),
+            selectProgramDepartmentOption: (_event, select) => selectProgramDepartment(select.value),
             updateProgramOptions,
             restoreBackup: (_event, input) => restoreBackup(input),
             renderRenewalQueue,
@@ -448,6 +450,8 @@ function renderAll(){
     updateDataLockBanner();
 }
 
+let selectedProgramDepartmentId = "";
+
 function renderAcademicLists() {
     const departments = academicLists.departments || [];
     const departmentNames = new Map(departments.map(item => [String(item.id), item.name]));
@@ -458,30 +462,39 @@ function renderAcademicLists() {
             ...departments.filter(item => !item.disabled).map(item => new Option(item.name, item.id)));
         if (Array.from(programDepartment.options).some(option => option.value === selected)) programDepartment.value = selected;
     }
+    const activeDepartments = departments.filter(item => !item.disabled);
+    if (!activeDepartments.some(item => String(item.id) === String(selectedProgramDepartmentId))) {
+        selectedProgramDepartmentId = String(activeDepartments[0]?.id || departments[0]?.id || "");
+    }
     const render = (id, items, kind, label) => {
         const box = document.getElementById(id);
         if (!box) return;
-        const page = tablePage(id + "Pages", items, [], renderAcademicLists);
-        const renderItem = item => `<div class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm dark:border-slate-700 ${item.disabled ? "opacity-50" : ""}"><span><b>${escapeHtml(kind === "program" ? item.code : item.name)}</b>${kind === "program" ? ` <span class="text-slate-500">${escapeHtml(item.name)}</span>` : ""}</span><span class="flex gap-3"><button type="button" data-click="toggleAcademicItem" data-kind="${kind}" data-id="${item.id}" data-disabled="${item.disabled ? "false" : "true"}" class="text-xs font-bold text-dyci-blue dark:text-blue-300">${item.disabled ? "Enable" : "Disable"}</button><button type="button" data-click="deleteAcademicItem" data-kind="${kind}" data-id="${item.id}" class="text-xs font-bold text-rose-700 dark:text-rose-300">Remove</button></span></div>`;
+        const page = tablePage(id + "Pages", items, id === "programList" ? [selectedProgramDepartmentId] : [], renderAcademicLists);
+        const renderItem = item => {
+            const isDepartment = kind === "department";
+            const programCount = isDepartment ? (academicLists.programs || []).filter(program => String(program.department_id) === String(item.id)).length : 0;
+            const selected = isDepartment && String(item.id) === String(selectedProgramDepartmentId);
+            const title = isDepartment
+                ? `<button type="button" data-click="selectProgramDepartment" data-department-id="${Number(item.id)}" aria-pressed="${selected}" ${item.disabled ? "disabled" : ""} class="min-w-0 flex-1 truncate text-left font-semibold ${selected ? "text-dyci-blue dark:text-blue-300" : "text-slate-700 hover:text-dyci-blue dark:text-slate-200 dark:hover:text-blue-300"}">${escapeHtml(item.name)}</button><span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">${programCount} ${programCount === 1 ? "program" : "programs"}</span>`
+                : `<span class="min-w-0 flex-1"><b class="text-slate-800 dark:text-slate-100">${escapeHtml(item.code)}</b> <span class="text-slate-500 dark:text-slate-400">${escapeHtml(item.name)}</span></span>`;
+            return `<div class="flex items-center justify-between gap-3 px-2 py-3 text-sm ${selected ? "border-l-2 border-dyci-blue bg-blue-50/50 pl-3 dark:bg-slate-800" : ""} ${item.disabled ? "opacity-50" : ""}"><div class="flex min-w-0 flex-1 items-center gap-2.5">${title}</div><span class="flex shrink-0 gap-3"><button type="button" data-click="toggleAcademicItem" data-kind="${kind}" data-id="${Number(item.id)}" data-disabled="${item.disabled ? "false" : "true"}" class="text-xs font-medium text-dyci-blue hover:underline dark:text-blue-300">${item.disabled ? "Enable" : "Disable"}</button><button type="button" data-click="deleteAcademicItem" data-kind="${kind}" data-id="${Number(item.id)}" class="text-xs font-medium text-rose-700 hover:underline dark:text-rose-300">Remove</button></span></div>`;
+        };
         if (kind === "program" && page.length) {
-            const groups = new Map();
-            for (const item of page) {
-                const name = departmentNames.get(String(item.department_id)) || "Unassigned";
-                if (!groups.has(name)) groups.set(name, []);
-                groups.get(name).push(item);
-            }
-            box.innerHTML = [...groups].map(([name, programs]) => `<section class="space-y-2">
-                <h4 class="pt-2 text-xs font-bold uppercase tracking-wide text-slate-500">${escapeHtml(name)}</h4>
-                ${programs.map(renderItem).join("")}
-            </section>`).join("");
+            box.innerHTML = page.map(renderItem).join("");
         } else {
             box.innerHTML = page.map(renderItem).join("") || `<p class="text-sm text-slate-500">No ${label} added yet.</p>`;
         }
     };
     render("departmentList", academicLists.departments || [], "department", "departments");
-    const programs = [...(academicLists.programs || [])].sort((a, b) =>
+    const selectedDepartment = departments.find(item => String(item.id) === String(selectedProgramDepartmentId));
+    const allPrograms = [...(academicLists.programs || [])].sort((a, b) =>
         (departmentNames.get(String(a.department_id)) || "Unassigned").localeCompare(departmentNames.get(String(b.department_id)) || "Unassigned")
         || a.code.localeCompare(b.code, undefined, {numeric: true}));
+    const programs = selectedProgramDepartmentId ? allPrograms.filter(item => String(item.department_id) === String(selectedProgramDepartmentId)) : [];
+    const programSummary = document.getElementById("programBrowseSummary");
+    if (programSummary) programSummary.textContent = selectedDepartment
+        ? `${selectedDepartment.name} · ${programs.length} ${programs.length === 1 ? "program" : "programs"}`
+        : "Choose an active college from the list to view its programs.";
     render("programList", programs, "program", "programs");
     const fees = document.getElementById("coverageFeeList");
     if (fees) {
@@ -495,6 +508,17 @@ function renderAcademicLists() {
     const program = document.querySelector('#scholarForm select[name="program"]');
     if (course && academicLists.departments?.length) { const current = course.value; course.replaceChildren(new Option("Select College", ""), ...academicLists.departments.filter(x => !x.disabled).map(x => new Option(x.name, x.name))); course.value = current; }
     updateProgramOptions();
+}
+
+function selectProgramDepartment(id) {
+    const department = (academicLists.departments || []).find(item => String(item.id) === String(id) && !item.disabled);
+    if (!department) return;
+    selectedProgramDepartmentId = String(department.id);
+    const formDepartment = document.getElementById("programDepartment");
+    if (formDepartment && Array.from(formDepartment.options).some(option => option.value === selectedProgramDepartmentId)) {
+        formDepartment.value = selectedProgramDepartmentId;
+    }
+    renderAcademicLists();
 }
 
 function updateProgramOptions() {

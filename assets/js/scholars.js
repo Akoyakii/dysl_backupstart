@@ -356,6 +356,8 @@ function showViewHistoryPeriod(student, history, period, current, order) {
 
     const names = rows.length ? [...new Set(rows.flatMap(row => row.scholarships || []))]
         : isCurrent ? scholarshipNames(student) : [];
+    const firstRecorded = rows.length ? [normalizeSchoolYear(rows[0].year), rows[0].semester] : isCurrent ? [current.year, current.semester] : [];
+    document.getElementById("viewFirstRecorded").textContent = firstRecorded.filter(Boolean).join(" \u00b7 ") || "No record for this period";
     const statusFor = name => {
         if (!["TES", "TDP"].includes(name)) return "Approved";
         const source = rows.find(row => row.scholarships?.includes(name));

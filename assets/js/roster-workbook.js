@@ -19,7 +19,7 @@ function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline =
         const dimensions = new Set(["Scholarship", "Group code", "School year", "College / department",
             "Total assignments", "Total discount impact (PHP)"]);
         const series = rows[0].flatMap((field, index) => dimensions.has(field) ? [] : [index]);
-        if (series.length >= 2) {
+        if (series.length > 0) {
             const destination = columnName(rows[0].length);
             const first = columnName(series[0]);
             const last = columnName(series.at(-1));
@@ -28,10 +28,10 @@ function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline =
                 const row = index + 2;
                 return `<x14:sparkline><xm:f>'${sheet}'!${first}${row}:${last}${row}</xm:f><xm:sqref>${destination}${row}</xm:sqref></x14:sparkline>`;
             }).join("");
-            sparklineXml = `<extLst><ext uri="{05C60535-1F16-4FD2-B633-F4F36F0B64E0}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">
+            sparklineXml = `<extLst><ext uri="{05C60535-1F16-4fd2-B633-F4F36F0B64E0}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">
                 <x14:sparklineGroups xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">
-                    <x14:sparklineGroup type="${sparkline === "bars" ? "column" : "line"}" displayEmptyCellsAs="gap">
-                        <x14:colorSeries rgb="FF1A3B9C"/><x14:sparklines>${points}</x14:sparklines>
+                    <x14:sparklineGroup type="${sparkline === "bars" ? "column" : "line"}" displayEmptyCellsAs="gap" markers="1">
+                        <x14:colorSeries rgb="FF1A3B9C"/><x14:colorMarkers rgb="FF1A3B9C"/><x14:sparklines>${points}</x14:sparklines>
                     </x14:sparklineGroup>
                 </x14:sparklineGroups></ext></extLst>`;
             rows = [[...rows[0], "Trend"], ...rows.slice(1).map(row => [
@@ -45,7 +45,9 @@ function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline =
     const sheetRows = rows.map((row, index) => {
         const style = index === 0 ? 1 : index % 2 ? 2 : 3;
         const cells = row.map((value, column) =>
-            typeof value === "number" && Number.isFinite(value)
+            value === ""
+                ? `<c r="${columnName(column)}${index + 1}" s="${style}"/>`
+                : typeof value === "number" && Number.isFinite(value)
                 ? `<c r="${columnName(column)}${index + 1}" s="${style}"><v>${value}</v></c>`
                 : `<c r="${columnName(column)}${index + 1}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`).join("");
         return `<row r="${index + 1}"${index === 0 ? ' ht="26" customHeight="1"' : ""}>${cells}</row>`;
@@ -80,9 +82,9 @@ function buildRosterWorkbook(rows, sheetName = "Scholarship Roster", sparkline =
             <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
             <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
             <cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-                <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
-                <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-                <xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+                <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+                <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+                <xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
             </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
         </styleSheet>`
     };

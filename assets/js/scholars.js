@@ -835,7 +835,7 @@ async function submitEnrollmentRenewals(event) {
         form.elements.students.value = studentIds.filter(id => !confirmed.has(id)).join("\n");
         renderRenewalStudentMatches();
         const summary = document.createElement("p");
-        summary.textContent = `${result.regular} Regular enrollments confirmed · ${result.newStudents ?? 0} new profiles · ${result.created} assignments created · ${result.alreadyPresent} already have a term record · ${result.review.length} need review`;
+        summary.textContent = `${result.regular} Regular enrollments confirmed · ${result.newStudents ?? 0} new profiles ? ${result.updatedProfiles ?? 0} profiles updated · ${result.created} assignments created · ${result.alreadyPresent} already have a term record · ${result.review.length} need review`;
         const list = document.createElement("ul");
         list.className = "mt-2 max-h-48 list-disc overflow-auto pl-5";
         for (const message of result.review) {

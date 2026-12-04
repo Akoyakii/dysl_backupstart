@@ -39,19 +39,7 @@
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>
     <div class="grid gap-6 border-t p-4 sm:p-5">
-<div class="rounded-xl bg-blue-50 p-4 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200"><p class="font-bold text-dyci-blue dark:text-blue-300">What would you like to do?</p><div class="mt-2 grid gap-3 md:grid-cols-3"><p><strong>Renew scholarships</strong><br>Select the target term and students below.</p><p><strong>Review pending requests</strong><br>Open the renewal queue at the bottom.</p><p><strong>Add student profiles</strong><br>Use the separate profile import when students are missing.</p></div></div>
-<details class="rounded-xl border bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40">
-    <summary class="cursor-pointer px-4 py-3 font-bold text-dyci-blue dark:text-blue-300">Student profile import <span class="text-xs font-normal text-slate-500">? optional; does not confirm enrollment</span></summary>
-    <div class="border-t px-4 pb-4 dark:border-slate-700">
-    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use the Scholar Master List CSV as your column template. The import reads the first sheet and adds new student IDs.</p>
-    <form data-submit="importScholarSpreadsheet" enctype="multipart/form-data" method="post" class="mt-3 flex flex-wrap items-end gap-3">
-        <label class="text-sm font-semibold">Excel workbook or CSV
-            <input name="spreadsheet" type="file" accept=".xlsx,.csv" required class="mt-1 block max-w-full text-sm">
-        </label>
-        <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2 text-sm font-bold text-white hover:bg-dyci-blueDark disabled:opacity-60">Import records</button>
-    </form>
-    </div>
-</details>
+<div class="rounded-xl bg-blue-50 p-4 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200"><p class="font-bold text-dyci-blue dark:text-blue-300">What would you like to do?</p><div class="mt-2 grid gap-3 md:grid-cols-3"><p><strong>Renew scholarships</strong><br>Select the target term and students below.</p><p><strong>Review pending requests</strong><br>Open the renewal queue at the bottom.</p><p><strong>Import students</strong><br>One enrollment roster adds new profiles, updates existing details, and processes renewals.</p></div></div>
         <?php if ($isAdmin): ?>
         <section class="rounded-xl border border-dyci-blue/15 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <div class="mb-4 border-l-4 border-dyci-gold pl-3"><h2 class="text-xl font-bold text-dyci-blue dark:text-blue-300">Renew scholarships for enrolled students</h2><p class="mt-1 text-sm text-slate-500">Complete the three steps below. Existing enrollment and scholarship rules still apply.</p></div>
@@ -66,9 +54,9 @@
                         </select>
                     </label>
                 </div>
-                <h3 class="mt-4 font-bold text-dyci-blue dark:text-blue-300">2. Add enrolled students</h3><p class="text-sm text-slate-500">Search and select students, or upload a roster. Use only one method per submission.</p><details class="rounded-xl border p-3"><summary class="cursor-pointer text-sm font-semibold">Upload a roster instead <span class="text-xs font-normal text-slate-500">(CSV or JSON)</span></summary><label class="mt-3 block text-sm font-semibold">Enrollment export (CSV or JSON)
+                <h3 class="mt-4 font-bold text-dyci-blue dark:text-blue-300">2. Add enrolled students</h3><p class="text-sm text-slate-500">Search and select students, or upload a roster. Use only one method per submission.</p><details class="rounded-xl border p-3"><summary class="cursor-pointer text-sm font-semibold">Upload enrollment roster <span class="text-xs font-normal text-slate-500">(CSV or JSON)</span></summary><label class="mt-3 block text-sm font-semibold">Student profiles &amp; enrollment (CSV or JSON)
                     <input type="file" name="roster" accept=".csv,.json" class="mt-1 block w-full rounded-xl border px-3 py-2">
-                    <span class="mt-1 block text-xs font-normal text-slate-500">Imports Regular enrollments for the selected term. Include first_name, last_name, department, and year_level to create new profiles.</span>
+                    <span class="mt-1 block text-xs font-normal text-slate-500">One file updates profiles, confirms Regular enrollment, and processes renewals for the selected term. Required columns: student_id, school_year, semester, enrollment_status. Add first_name, last_name, department, and year_level for new students. Existing scholarships are preserved; missing scholarship history is flagged for review.</span>
                 </label>
                 </details>
                 <details id="renewalImportReviewPanel" class="rounded-xl border bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800/50">

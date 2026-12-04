@@ -937,6 +937,31 @@ function regularRosterIds(string $text, string $format, string $year, string $te
     return array_map('strval', array_keys(array_filter($statuses)));
 }
 
+// Roster details never overwrite scholarship decisions, term history or payment records.
+function enrollmentRosterProfile(array $student, array $profile): array
+{
+    $field = static fn(string $key): string => is_scalar($profile[$key] ?? null) ? trim((string) $profile[$key]) : '';
+    $next = $student;
+    if ($field('first_name') !== '' || $field('last_name') !== '') {
+        if ($field('first_name') === '' || $field('last_name') === '') throw new InvalidArgumentException('Provide both first_name and last_name to update a name.');
+        $next['name'] = $field('last_name') . ', ' . trim($field('first_name') . ' ' . $field('middle_name'));
+    }
+    if ($field('department') !== '' || $field('year_level') !== '') {
+        $level = filter_var($field('year_level'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($field('department') === '' || $level === false) throw new InvalidArgumentException('Provide department and a numeric year_level to update the course.');
+        $ordinal = match ($level) {1 => '1st', 2 => '2nd', 3 => '3rd', default => $level . 'th'};
+        $next['course'] = $field('department') . " \u{00B7} " . $ordinal . ' Year';
+    }
+    foreach (['suffix' => 'suffix', 'contact' => 'phone'] as $source => $target) if ($field($source) !== '') $next[$target] = $field($source);
+    if ($field('email') !== '') {
+        if (!filter_var($field('email'), FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Enter a valid email address.');
+        $next['email'] = $field('email');
+    }
+    if ($field('program_code') !== '' || $field('program') !== '') $next['program'] = $field('program_code') ?: $field('program');
+    validateRecord('scholars', $next);
+    return $next;
+}
+
 function renewVerifiedEnrollment(PDO $db, array $request): array
 {
     if (($request['verified'] ?? null) !== true) throw new InvalidArgumentException('Confirm the official enrollment roster before renewing.');
@@ -1001,7 +1026,7 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())');
     $insertHistory = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');
     $saveEnrollment = $db->prepare("UPDATE records SET payload = ? WHERE kind = 'scholars' AND student_id = ?");
-    $result = ['regular' => 0, 'newStudents' => 0, 'created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
+    $result = ['regular' => 0, 'newStudents' => 0, 'updatedProfiles' => 0, 'created' => 0, 'alreadyPresent' => 0, 'review' => [], 'targetYear' => $year, 'targetSemester' => $term];
     foreach (array_unique($ids) as $id) {
         $student = $students[$id] ?? null;
         if (in_array($student['enrollmentStatus'] ?? '', ['Graduated', 'Inactive'], true)) {
@@ -1034,6 +1059,19 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
             } catch (InvalidArgumentException $error) {
                 $result['review'][] = "$id: " . $error->getMessage();
                 continue;
+            }
+        }
+        if (!$newStudent && $imported) {
+            try {
+                $updatedProfile = enrollmentRosterProfile($student, $rosterProfiles[$id] ?? []);
+            } catch (InvalidArgumentException $error) {
+                $result['review'][] = "$id: " . $error->getMessage();
+                continue;
+            }
+            if ($updatedProfile !== $student) {
+                $student = $updatedProfile;
+                $student['updated'] = gmdate('Y-m-d H:i') . ' UTC';
+                $result['updatedProfiles']++;
             }
         }
         $student['enrollmentStatus'] = 'Regular';

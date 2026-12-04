@@ -35,12 +35,13 @@
 <details id="semesterRenewalPanel" class="mt-6 scroll-mt-24 overflow-hidden rounded-2xl border border-dyci-blue/20 bg-white dark:border-slate-800 dark:bg-slate-900">
     <summary class="flex cursor-pointer list-none items-center gap-4 border-l-4 border-dyci-gold px-5 py-4 font-bold text-dyci-blue hover:bg-blue-50/60 dark:text-blue-300 dark:hover:bg-slate-800">
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-dyci-blue text-lg text-white" aria-hidden="true">↻</span>
-        <span class="min-w-0 flex-1"><span class="block">Enrollment &amp; renewals</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Import a roster, assign scholarships, or review pending renewals.</span></span>
+        <span class="min-w-0 flex-1"><span class="block">Scholarship renewal workspace</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Choose a term, select enrolled students, then review their scholarships.</span></span>
         <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>
-    <div class="grid gap-4 border-t p-4 sm:p-5">
+    <div class="grid gap-6 border-t p-4 sm:p-5">
+<div class="rounded-xl bg-blue-50 p-4 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200"><p class="font-bold text-dyci-blue dark:text-blue-300">What would you like to do?</p><div class="mt-2 grid gap-3 md:grid-cols-3"><p><strong>Renew scholarships</strong><br>Select the target term and students below.</p><p><strong>Review pending requests</strong><br>Open the renewal queue at the bottom.</p><p><strong>Add student profiles</strong><br>Use the separate profile import when students are missing.</p></div></div>
 <details class="rounded-xl border bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40">
-    <summary class="cursor-pointer px-4 py-3 font-bold text-dyci-blue dark:text-blue-300">Import or update student profiles</summary>
+    <summary class="cursor-pointer px-4 py-3 font-bold text-dyci-blue dark:text-blue-300">Student profile import <span class="text-xs font-normal text-slate-500">? optional; does not confirm enrollment</span></summary>
     <div class="border-t px-4 pb-4 dark:border-slate-700">
     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use the Scholar Master List CSV as your column template. The import reads the first sheet and adds new student IDs.</p>
     <form data-submit="importScholarSpreadsheet" enctype="multipart/form-data" method="post" class="mt-3 flex flex-wrap items-end gap-3">
@@ -53,19 +54,19 @@
 </details>
         <?php if ($isAdmin): ?>
         <section class="rounded-xl border border-dyci-blue/15 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <div class="mb-4 border-l-4 border-dyci-gold pl-3"><h2 class="font-bold text-dyci-blue dark:text-blue-300">Enroll students for a term</h2><p class="mt-1 text-xs text-slate-500">Choose the term, add enrolled students, then confirm.</p></div>
+            <div class="mb-4 border-l-4 border-dyci-gold pl-3"><h2 class="text-xl font-bold text-dyci-blue dark:text-blue-300">Renew scholarships for enrolled students</h2><p class="mt-1 text-sm text-slate-500">Complete the three steps below. Existing enrollment and scholarship rules still apply.</p></div>
             <form data-submit="submitEnrollmentRenewals" class="mt-4 grid gap-3">
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <label class="text-sm font-semibold">Roster school year
+                <h3 class="mt-2 font-bold text-dyci-blue dark:text-blue-300">1. Choose the target term</h3><p class="text-sm text-slate-500">Select the school year and semester you are renewing into.</p><div class="grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm font-semibold">School year
                         <input id="renewalRosterYear" data-input="renderRenewalStudentMatches" name="year" required value="<?= htmlspecialchars(currentSchoolYear($db), ENT_QUOTES, 'UTF-8') ?>" pattern="[0-9]{4}(?:-|–|—)[0-9]{4}" placeholder="2026-2027" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     </label>
-                    <label class="text-sm font-semibold">Roster semester
+                    <label class="text-sm font-semibold">Semester
                         <select id="renewalRosterSemester" data-change="renderRenewalStudentMatches" name="semester" required class="mt-1 block w-full rounded-xl border px-3 py-2">
                             <?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option<?= $semester === ($systemSettings['activeSemester'] ?? '') ? ' selected' : '' ?>><?= htmlspecialchars($semester, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                         </select>
                     </label>
                 </div>
-                <details class="rounded-xl border p-3"><summary class="cursor-pointer text-sm font-semibold">Import an enrollment roster</summary><label class="mt-3 block text-sm font-semibold">Enrollment export (CSV or JSON)
+                <h3 class="mt-4 font-bold text-dyci-blue dark:text-blue-300">2. Add enrolled students</h3><p class="text-sm text-slate-500">Search and select students, or upload a roster. Use only one method per submission.</p><details class="rounded-xl border p-3"><summary class="cursor-pointer text-sm font-semibold">Upload a roster instead <span class="text-xs font-normal text-slate-500">(CSV or JSON)</span></summary><label class="mt-3 block text-sm font-semibold">Enrollment export (CSV or JSON)
                     <input type="file" name="roster" accept=".csv,.json" class="mt-1 block w-full rounded-xl border px-3 py-2">
                     <span class="mt-1 block text-xs font-normal text-slate-500">Imports Regular enrollments for the selected term. Include first_name, last_name, department, and year_level to create new profiles.</span>
                 </label>
@@ -74,8 +75,8 @@
                     <summary class="flex cursor-pointer items-center gap-2 px-3 py-3 text-sm font-bold"><span class="flex-1">Imported students needing scholarships</span></summary>
                     <div class="space-y-2 border-t px-3 pb-3 pt-2 dark:border-slate-700"><p id="renewalImportReviewCount" class="text-sm text-slate-600 dark:text-slate-300" role="status"></p><div id="renewalImportReview" class="max-h-64 space-y-2 overflow-y-auto"></div></div>
                 </details>
-                <details class="rounded-xl border dark:border-slate-700">
-                    <summary class="cursor-pointer px-3 py-3 text-sm font-semibold">Select students manually</summary>
+                <details open class="rounded-xl border dark:border-slate-700">
+                    <summary class="cursor-pointer px-3 py-3 text-sm font-semibold">Find and select students</summary>
                     <div class="space-y-3 border-t p-3 dark:border-slate-700">
                     <label class="block text-sm font-semibold">Search by name or student ID
                         <input id="renewalStudentSearch" type="search" data-input="renderRenewalStudentMatches"
@@ -89,11 +90,11 @@
                     <div id="renewalStudentReview" class="grid gap-2"></div>
                     </div>
                 </details>
-                <details class="rounded-xl border p-3 dark:border-slate-700">
-                    <summary class="cursor-pointer text-sm font-semibold">Batch scholarship settings</summary>
-                    <label class="mt-3 block text-sm">Decision
+                <h3 class="mt-4 font-bold text-dyci-blue dark:text-blue-300">3. Review scholarships and confirm</h3><p class="text-sm text-slate-500">Previous scholarships are kept by default. Open a selected student to choose individual scholarships, or use the optional batch settings.</p><details class="rounded-xl border p-3 dark:border-slate-700">
+                    <summary class="cursor-pointer text-sm font-semibold">Change scholarships for the selected group <span class="text-xs font-normal text-slate-500">(optional)</span></summary>
+                    <label class="mt-3 block text-sm">Scholarship action
                         <select name="awardDecision" class="mt-1 block w-full rounded-xl border px-3 py-2 dark:bg-slate-900">
-                            <option value="">Keep previous scholarships (roster imports use standard checks)</option>
+                            <option value="">Keep each student's previous scholarships (roster uses standard checks)</option>
                             <option value="change">Use selected scholarships</option>
                         </select>
                     </label>
@@ -103,14 +104,14 @@
                     <p class="mt-2 text-xs text-slate-500">Keep renews each student's own previous scholarships. Use selected scholarships applies the same set to every student you added manually. Individual scholarship choices override this setting.</p>
                 </details>
                 <label class="flex items-start gap-2 rounded-lg bg-blue-50 p-3 text-sm dark:bg-slate-800"><input type="checkbox" name="verified" required class="mt-1 accent-dyci-gold">I verified that these students are enrolled as Regular for this term.</label>
-                <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-dyci-blueDark disabled:opacity-60">Confirm enrollment and renew</button>
+                <button type="submit" class="justify-self-start rounded-xl bg-dyci-blue px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-dyci-blueDark disabled:opacity-60">Confirm enrollment &amp; submit renewals</button>
             </form>
             <div id="enrollmentRenewalResult" class="mt-3 text-sm" aria-live="polite"></div>
         </section>
         <?php endif; ?>
 
         <details class="rounded-xl border dark:border-slate-800">
-            <summary class="flex cursor-pointer items-center gap-3 px-4 py-3"><span class="font-bold text-dyci-blue dark:text-blue-300">Renewal queue</span><span class="text-xs text-slate-500">Review pending scholarship renewals</span></summary>
+            <summary class="flex cursor-pointer items-center gap-3 px-4 py-3"><span class="font-bold text-dyci-blue dark:text-blue-300">Pending renewal decisions &amp; history</span><span class="text-xs text-slate-500">Review requests after enrollment is submitted</span></summary>
             <section class="border-t bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label class="text-xs font-semibold">Target year

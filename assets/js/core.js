@@ -78,6 +78,7 @@ function bindRecordControls() {
             resetSystemSettings,
         },
         change: {
+            renderCollegeWaiverRoster,
             renderRenewalStudentMatches,
             renderAnalytics, renderActivity, renderScholars, renderScholarships, updateSelectedScholarships, updateScholarshipBenefitInput,
             renderScholarshipUsageDetails: () => renderScholarshipUsageDetails(),

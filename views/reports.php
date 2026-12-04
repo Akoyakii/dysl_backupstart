@@ -108,6 +108,8 @@ $reportSections = ACTIVE_REPORT_GROUPS;
     <div class="flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:px-6 dark:border-slate-700">
         <input id="collegeWaiverSearch" type="search" aria-label="Search college waiver records" data-input="renderCollegeWaiverRoster"
             placeholder="Search student name, ID, program, or term" class="min-w-0 flex-auto rounded-lg border px-3 py-2 text-sm dark:border-slate-700">
+        <label class="text-xs font-semibold">School year<select id="collegeWaiverYear" data-change="renderCollegeWaiverRoster" class="mt-1 block rounded-lg border px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">All years</option></select></label>
+        <label class="text-xs font-semibold">Semester<select id="collegeWaiverSemester" data-change="renderCollegeWaiverRoster" class="mt-1 block rounded-lg border px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">All semesters</option><option>1st Semester</option><option>2nd Semester</option></select></label>
         <span id="collegeWaiverRosterCount" class="text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400"></span>
     </div>
     <div id="collegeWaiverRosterScroll" tabindex="0" aria-label="College waiver records" class="scholar-form-scroll max-h-[55dvh] overflow-auto">

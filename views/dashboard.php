@@ -33,7 +33,7 @@
             </nav>
         </div>
         <div class="flex flex-col gap-5">
-        <div class="grid gap-4 md:grid-cols-2 <?= $isAdmin ? 'order-1' : 'order-2' ?>">
+        <div class="grid gap-4 md:grid-cols-2 order-1">
             <section class="dashboard-chart-card min-w-0 rounded-2xl border border-t-4 border-t-dyci-blue bg-white p-5 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900">
                 <h2 class="font-bold text-dyci-blue dark:text-blue-300">Scholar decisions</h2>
                 <p id="dashboardStatusSummary" class="mt-1 text-sm text-slate-600 dark:text-slate-300"></p>
@@ -60,7 +60,7 @@
                 <div id="dashboardCoveragePlot" class="relative mt-5 h-60" hidden><canvas id="dashboardCoverageChart" aria-hidden="true"></canvas></div>
             </section>
         </div>
-        <div class="<?= $isAdmin ? 'order-4' : 'order-1' ?> overflow-hidden rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div class="order-4 overflow-hidden rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b p-5 dark:border-slate-800">
                 <h2 class="text-xl font-bold">Recent scholar records</h2>
                 <button type="button" data-view="scholars" class="text-sm font-bold text-dyci-blue hover:underline dark:text-blue-300">View all scholars</button>

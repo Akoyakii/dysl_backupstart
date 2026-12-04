@@ -29,3 +29,16 @@ ctx.openCollegeWaivers(0);node('collegeWaiverYear').value='2026-2027';node('coll
 assert(node('collegeWaiverRoster').innerHTML.includes('Second Student'));assert(!node('collegeWaiverRoster').innerHTML.includes('Previous Student'));assert.equal(node('collegeWaiverRosterCount').textContent,'1 matching records');assert.equal(node('collegeWaiverBreakdown').children[1].textContent,'1 records');
 node('collegeWaiverYear').value='2000-2001';ctx.renderCollegeWaiverRoster();assert(node('collegeWaiverRoster').innerHTML.includes('No waiver records'));
 console.log('PASS: combined school year/semester filtering and filtered summary counts.');
+
+let paginatedRows;
+ctx.tablePage=(id,rows)=>{paginatedRows=rows;return rows.slice(0,2);};
+ctx.renderCollegeWaivers([
+{id:'1',name:'Unspecified',course:'College',status:'Approved',scholarships:['External grant'],awardDetails:{'External grant':{benefit:'Guidelines'}}},
+{id:'2',name:'Specified',course:'College',status:'Approved',scholarships:['External grant'],awardDetails:{'External grant':{benefit:'PHP 500'}}},
+{id:'3',name:'Zero amount',course:'College',status:'Approved',scholarships:['External grant'],awardDetails:{'External grant':{benefit:0}}}
+],'');
+ctx.openCollegeWaivers(0);
+assert.deepEqual(Array.from(paginatedRows,row=>row.id),['2','3','1']);
+assert(!node('collegeWaiverRoster').innerHTML.includes('Amount not specified'));
+assert(node('collegeWaiverBreakdown').children[2].textContent.includes('500.00'));
+console.log('PASS: specified amounts including zero precede unspecified records before pagination; totals preserved.');

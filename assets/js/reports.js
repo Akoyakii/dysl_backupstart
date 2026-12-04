@@ -335,7 +335,8 @@ function renderCollegeWaiverRoster() {
     const semester = document.getElementById('collegeWaiverSemester').value;
     const rows = collegeWaiverRecords.filter(row => row.college === selectedWaiverCollege &&
         (!year || normalizeSchoolYear(String(row.year || '')) === year) && (!semester || row.semester === semester) &&
-        [row.name,row.id,row.course,row.scholarship,row.year,row.semester].join(' ').toLowerCase().includes(query));
+        [row.name,row.id,row.course,row.scholarship,row.year,row.semester].join(' ').toLowerCase().includes(query))
+        .sort((a, b) => Number(b.recorded) - Number(a.recorded));
     const page = tablePage('collegeWaiverPages', rows, [selectedWaiverCollege,year,semester,query,JSON.stringify(rows)], renderCollegeWaiverRoster);
     const peso = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP'});
     const summary = document.getElementById('collegeWaiverBreakdown');

@@ -42,6 +42,7 @@ function tablePage(id, rows, filters, render) {
 function bindRecordControls() {
     const actions = {
         click: {
+            deleteCoverageFee: (_event, button) => deleteCoverageFee(button),
             chooseBackup: () => document.getElementById("backupFile").click(),
             clearScholarshipSelection, closeModal, closeViewModal, importBrowserRecords,
             loadAuditLog, resetAnalyticsFilters,
@@ -453,7 +454,7 @@ function coverageSettingsOptions() {
     const defaults = typeof scholarshipCoverageGroups === 'undefined' ? {} : scholarshipCoverageGroups;
     const groups = [...new Set([...Object.keys(defaults), ...(academicLists.coverageGroups || []), ...(academicLists.coverageFees || []).map(fee => fee.group)])];
     const fees = groups.flatMap(group => [...new Set([...(defaults[group] || []), ...(academicLists.coverageFees || []).filter(fee => fee.group === group).map(fee => fee.name)])].map(name => ({group,name})));
-    return {groups,fees};
+    return {groups,fees:fees.filter(fee => !(academicLists.deletedCoverageFees || []).some(deleted => deleted.group === fee.group && deleted.name === fee.name))};
 }
 
 function renderCoverageFeeSuggestions() {
@@ -513,7 +514,7 @@ function renderAcademicLists() {
         renderCoverageFeeSuggestions();
         const page = tablePage("coverageFeePages", coverage.fees, [JSON.stringify(coverage.fees)], renderAcademicLists);
         fees.innerHTML = page.map(fee => `<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
-            <b>${escapeHtml(fee.name)}</b><span class="text-slate-500">${escapeHtml(fee.group)}</span></li>`).join("")
+            <b>${escapeHtml(fee.name)}</b><span class="text-slate-500">${escapeHtml(fee.group)}</span><button type="button" data-click="deleteCoverageFee" data-group="${escapeHtml(fee.group)}" data-name="${escapeHtml(fee.name)}" class="rounded-lg border border-rose-200 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300">Delete</button></li>`).join("")
             || '<li class="px-3 py-2 text-sm text-slate-500">No coverage fees available.</li>';
     }
     const course = document.querySelector('#scholarForm select[name="course"]');
@@ -565,6 +566,14 @@ async function submitAcademicItem(event) {
 async function toggleAcademicItem(kind, id, disabled) {
     try { await requestRecords({action: "toggle-academic-item", kind, id: Number(id), disabled}); showToast(disabled ? "Academic item disabled." : "Academic item enabled."); }
     catch (error) { showToast(error.message); }
+}
+
+async function deleteCoverageFee(button) {
+    if (!confirm('Delete "' + button.dataset.name + '" from ' + button.dataset.group + '? Saved scholarship records will stay unchanged.')) return;
+    button.disabled = true;
+    try { await requestRecords({action:'delete-academic-item',kind:'coverage',group:button.dataset.group,name:button.dataset.name}); showToast('Coverage fee deleted.'); }
+    catch (error) { showToast(error.message); }
+    finally { button.disabled = false; }
 }
 
 async function deleteAcademicItem(kind, id) {

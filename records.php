@@ -195,7 +195,8 @@ try {
         } elseif ($action === 'delete-academic-item') {
             $kind = (string) ($request['kind'] ?? '');
             $id = filter_var($request['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            deleteAcademicListItem($db, $kind, (int) $id);
+            if ($kind === 'coverage') deleteCoverageFee($db, $request);
+            else deleteAcademicListItem($db, $kind, (int) $id);
             writeAuditEvent($db, $account, 'system.academic_item_removed', ['Type' => $kind, 'ID' => (int) $id]);
         } else {
             $insert = $db->prepare('INSERT INTO records (kind, student_id, payload) VALUES (?, ?, ?)');

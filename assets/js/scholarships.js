@@ -99,14 +99,14 @@ function renderScholarships(){
     const coverageBox = document.getElementById("scholarshipCoverageOptions");
     const customFees = academicLists.coverageFees || [];
     const groups = academicLists.coverageGroups || Object.keys(scholarshipCoverageGroups);
-    const feeSignature = JSON.stringify([groups, customFees]);
+    const feeSignature = JSON.stringify([groups, customFees, academicLists.deletedCoverageFees || []]);
     if (coverageBox && coverageBox.dataset.fees !== feeSignature) {
         coverageBox.dataset.fees = feeSignature;
         const selected = new Set([...coverageBox.querySelectorAll('input:checked')].map(input => input.value));
         const saved = [...coverageBox.querySelectorAll('[data-saved-coverage]')];
         coverageBox.innerHTML = groups.map(group => {
             const defaults = Object.hasOwn(scholarshipCoverageGroups, group) ? scholarshipCoverageGroups[group] : [];
-            const values = [...new Set([...defaults, ...customFees.filter(fee => fee.group === group).map(fee => fee.name)])];
+            const values = [...new Set([...defaults, ...customFees.filter(fee => fee.group === group).map(fee => fee.name)])].filter(name => !(academicLists.deletedCoverageFees || []).some(fee => fee.group === group && fee.name === name));
             if (!values.length) return `<div class="rounded-lg border px-3 py-2 text-xs dark:border-slate-700"><b>${escapeHtml(group)}</b><p class="text-slate-500">No fees added</p></div>`;
             if (values.length === 1 && values[0] === group) return `<label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700"><input type="checkbox" name="coverage[]" value="${escapeHtml(values[0])}" data-coverage-group> <span>${escapeHtml(group)}</span></label>`;
             return `<details class="rounded-lg border dark:border-slate-700">

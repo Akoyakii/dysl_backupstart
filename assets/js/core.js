@@ -42,6 +42,7 @@ function tablePage(id, rows, filters, render) {
 function bindRecordControls() {
     const actions = {
         click: {
+            selectCoverageGroup: (_event, button) => selectCoverageGroup(button.dataset.group),
             deleteCoverageFee: (_event, button) => deleteCoverageFee(button),
             chooseBackup: () => document.getElementById("backupFile").click(),
             clearScholarshipSelection, closeModal, closeViewModal, importBrowserRecords,
@@ -79,6 +80,7 @@ function bindRecordControls() {
             resetSystemSettings,
         },
         change: {
+            selectCoverageGroupOption: (_event, select) => selectCoverageGroup(select.value),
             renderCoverageFeeSuggestions,
             renderCollegeWaiverRoster,
             renderRenewalStudentMatches,
@@ -449,6 +451,7 @@ function renderAll(){
 }
 
 let selectedProgramDepartmentId = "";
+let selectedCoverageGroup = "";
 
 function coverageSettingsOptions() {
     const defaults = typeof scholarshipCoverageGroups === 'undefined' ? {} : scholarshipCoverageGroups;
@@ -511,16 +514,30 @@ function renderAcademicLists() {
     if (fees) {
         const coverage = coverageSettingsOptions();
         updateSelectOptions("coverageFeeGroup", "Select a group", coverage.groups);
+        if (!coverage.groups.includes(selectedCoverageGroup)) selectedCoverageGroup = '';
+        document.getElementById('coverageFeeGroup').value = selectedCoverageGroup;
         renderCoverageFeeSuggestions();
-        const page = tablePage("coverageFeePages", coverage.fees, [JSON.stringify(coverage.fees)], renderAcademicLists);
-        fees.innerHTML = page.map(fee => `<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
-            <b>${escapeHtml(fee.name)}</b><span class="text-slate-500">${escapeHtml(fee.group)}</span><button type="button" data-click="deleteCoverageFee" data-group="${escapeHtml(fee.group)}" data-name="${escapeHtml(fee.name)}" class="rounded-lg border border-rose-200 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300">Delete</button></li>`).join("")
-            || '<li class="px-3 py-2 text-sm text-slate-500">No coverage fees available.</li>';
+        const groups = tablePage('coverageGroupPages', coverage.groups, [JSON.stringify(coverage.groups)], renderAcademicLists);
+        document.getElementById('coverageGroupList').innerHTML = groups.map(group => {
+            const selected = group === selectedCoverageGroup;
+            const count = coverage.fees.filter(fee => fee.group === group).length;
+            return `<div class="flex items-center justify-between gap-3 px-2 py-3 text-sm ${selected ? 'border-l-2 border-dyci-blue bg-blue-50/50 pl-3 dark:bg-slate-800' : ''}"><button type="button" data-click="selectCoverageGroup" data-group="${escapeHtml(group)}" aria-pressed="${selected}" class="min-w-0 flex-1 text-left font-semibold ${selected ? 'text-dyci-blue dark:text-blue-300' : 'text-slate-700 hover:text-dyci-blue dark:text-slate-200'}">${escapeHtml(group)}</button><span class="shrink-0 text-xs text-slate-500">${count} ${count === 1 ? 'fee' : 'fees'}</span></div>`;
+        }).join('');
+        const matching = selectedCoverageGroup ? coverage.fees.filter(fee => fee.group === selectedCoverageGroup) : [];
+        document.getElementById('coverageBrowseSummary').textContent = selectedCoverageGroup ? `${selectedCoverageGroup} - ${matching.length} fees` : 'Choose a group to view its fees.';
+        const page = tablePage('coverageFeePages', matching, [selectedCoverageGroup,JSON.stringify(matching)], renderAcademicLists);
+        fees.innerHTML = page.map(fee => `<li class="flex items-center justify-between gap-3 px-2 py-3 text-sm"><span class="min-w-0 flex-1 font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(fee.name)}</span><button type="button" data-click="deleteCoverageFee" data-group="${escapeHtml(fee.group)}" data-name="${escapeHtml(fee.name)}" class="shrink-0 text-xs font-medium text-rose-700 hover:underline dark:text-rose-300">Delete</button></li>`).join('') || `<li class="py-3 text-sm text-slate-500">${selectedCoverageGroup ? 'No fees in this group yet.' : 'Select a coverage group on the left.'}</li>`;
     }
     const course = document.querySelector('#scholarForm select[name="course"]');
     const program = document.querySelector('#scholarForm select[name="program"]');
     if (course && academicLists.departments?.length) { const current = course.value; course.replaceChildren(new Option("Select College", ""), ...academicLists.departments.filter(x => !x.disabled).map(x => new Option(x.name, x.name))); course.value = current; }
     updateProgramOptions();
+}
+
+function selectCoverageGroup(group) {
+    if (group && !coverageSettingsOptions().groups.includes(group)) return;
+    selectedCoverageGroup = group;
+    renderAcademicLists();
 }
 
 function selectProgramDepartment(id) {
@@ -557,7 +574,7 @@ async function submitAcademicItem(event) {
     try {
         await requestRecords({action: "add-academic-item", kind, item});
         form.reset();
-        if (kind === "coverage-group") document.getElementById("coverageFeeGroup").value = item.value;
+        if (kind === "coverage-group") selectCoverageGroup(item.value);
         showToast(kind === "coverage-group" ? "Coverage group added." : kind === "coverage" ? "Coverage fee added." : "Academic item added.");
     }
     catch (error) { showToast(error.message); }

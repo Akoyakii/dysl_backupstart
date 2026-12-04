@@ -260,6 +260,14 @@ function renderScholarshipUsageDetails(usageEntries = scholarshipUsageEntries(ge
         </button>`).join("") : `<p class="text-sm text-slate-600 dark:text-slate-300">${query || category ? "No scholarships match your search and category." : "No scholarship records match the selected filters."}</p>`;
 }
 
+function waiverBenefitCents(value) {
+    if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
+    const text = String(value ?? '').trim().replace(/^(?:PHP|P|\u20b1)\s*/i, '');
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(text)) return null;
+    const amount = Number(text.replaceAll(',', ''));
+    return Number.isFinite(amount) ? Math.round(amount * 100) : null;
+}
+
 let collegeWaiverRecords = [];
 let selectedWaiverCollege = "";
 
@@ -273,17 +281,23 @@ function renderCollegeWaivers(rows, selectedScholarship) {
         const student = students.get(row.id);
         const status = row.status || (student && normalizeSchoolYear(student.period) === normalizeSchoolYear(row.year)
             && student.semester === row.semester ? student.status : "");
-        const amount = Number(row.waivedAmount);
-        if (status !== "Approved" ||
-            !row.scholarships?.some(name => external(name) && (!selectedScholarship || name === selectedScholarship))) continue;
-        const college = (row.course || student?.course || "").split(/\s*[·•]\s*/)[0].trim() || "Unknown college";
-        const recorded = row.waivedAmount !== undefined && row.waivedAmount !== null && row.waivedAmount !== '' && Number.isFinite(amount) && amount >= 0;
-        const cents = recorded ? Math.round(amount * 100) : 0;
-        collegeWaiverRecords.push({college, id: String(row.id), name: row.name || student?.name || row.id,
-            course: row.course || student?.course || '', scholarship: row.scholarships.filter(name => external(name) && (!selectedScholarship || name === selectedScholarship)).join(', '),
-            year: row.year, semester: row.semester, cents, recorded});
-        colleges.set(college, (colleges.get(college) || 0) + cents);
-        total += cents;
+        const college = (row.course || student?.course || '').split(/\s*[\u00b7\u2022]\s*/)[0].trim() || 'Unknown college';
+        for (const name of new Set(row.scholarships || [])) {
+            if (!external(name) || (selectedScholarship && name !== selectedScholarship)) continue;
+            const detail = row.awardDetails?.[name];
+            if ((detail?.status || status) !== 'Approved') continue;
+            const catalog = (window.scholarshipCatalog || []).find(item => item[0] === name);
+            // Historical benefits take precedence; today's catalog is only a fallback.
+            const benefit = detail && Object.hasOwn(detail, 'benefit') ? detail.benefit : catalog?.[4];
+            const benefitCents = waiverBenefitCents(benefit);
+            const recorded = benefitCents !== null;
+            const cents = benefitCents ?? 0;
+            collegeWaiverRecords.push({college, id: String(row.id), name: row.name || student?.name || row.id,
+                course: row.course || student?.course || '', scholarship: name,
+                year: row.year, semester: row.semester, cents, recorded, benefit: String(benefit ?? '')});
+            colleges.set(college, (colleges.get(college) || 0) + cents);
+            total += cents;
+        }
     }
     const peso = new Intl.NumberFormat("en-PH", {style: "currency", currency: "PHP"});
     document.getElementById("collegeWaiverTotal").textContent = `Total: ${peso.format(total / 100)}`;
@@ -302,7 +316,7 @@ function openCollegeWaivers(index) {
     selectedWaiverCollege = college;
     document.getElementById('collegeWaiverSearch').value = '';
     document.getElementById('collegeWaiverHeading').textContent = college + ' - recorded waivers';
-    document.getElementById('collegeWaiverDescription').textContent = 'Approved external scholarships matching the report filters. Missing waiver amounts are shown as Not recorded and excluded from totals.';
+    document.getElementById('collegeWaiverDescription').textContent = 'External scholarship benefits matching the report filters. Saved term benefits take precedence over current catalog benefits. Percentage or unspecified benefits are excluded from peso totals.';
     const rows = collegeWaiverRecords.filter(row => row.college === college);
     const peso = new Intl.NumberFormat('en-PH', {style:'currency', currency:'PHP'});
     const summary = document.getElementById('collegeWaiverBreakdown');
@@ -323,7 +337,7 @@ function renderCollegeWaiverRoster() {
     const page = tablePage('collegeWaiverPages', rows, [selectedWaiverCollege,query,JSON.stringify(rows)], renderCollegeWaiverRoster);
     const peso = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP'});
     document.getElementById('collegeWaiverRosterCount').textContent = rows.length + ' matching records';
-    document.getElementById('collegeWaiverRoster').innerHTML = page.map(row => `<tr class="border-t dark:border-slate-700"><td class="px-4 py-3"><strong>${escapeHtml(row.name)}</strong><small class="block text-slate-500">${escapeHtml(row.id)}</small></td><td class="px-4 py-3">${escapeHtml(row.course)}</td><td class="px-4 py-3">${escapeHtml(row.scholarship)}</td><td class="px-4 py-3">${escapeHtml(String(row.year || ''))}<small class="block">${escapeHtml(String(row.semester || ''))}</small></td><td class="px-4 py-3 text-right tabular-nums">${row.recorded ? peso.format(row.cents/100) : "Not recorded"}</td></tr>`).join('') || '<tr><td colspan="5" class="p-5 text-center text-slate-500">No waiver records match your search.</td></tr>';
+    document.getElementById('collegeWaiverRoster').innerHTML = page.map(row => `<tr class="border-t dark:border-slate-700"><td class="px-4 py-3"><strong>${escapeHtml(row.name)}</strong><small class="block text-slate-500">${escapeHtml(row.id)}</small></td><td class="px-4 py-3">${escapeHtml(row.course)}</td><td class="px-4 py-3">${escapeHtml(row.scholarship)}</td><td class="px-4 py-3">${escapeHtml(String(row.year || ''))}<small class="block">${escapeHtml(String(row.semester || ''))}</small></td><td class="px-4 py-3 text-right tabular-nums">${row.recorded ? peso.format(row.cents/100) : escapeHtml(row.benefit || "Not recorded")}</td></tr>`).join('') || '<tr><td colspan="5" class="p-5 text-center text-slate-500">No waiver records match your search.</td></tr>';
 }
 
 function renderAnalytics(){

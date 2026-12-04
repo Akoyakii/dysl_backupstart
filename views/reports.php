@@ -39,8 +39,8 @@ $reportSections = ACTIVE_REPORT_GROUPS;
 <div class="rounded-2xl border border-t-4 border-t-dyci-gold bg-white p-6 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900"><b class="text-dyci-blue dark:text-blue-300">Scholarship availments over time</b><p class="mt-1 text-xs text-slate-500">Filtered assignment counts by school year and semester.</p><div class="chart-wrap mt-4"><canvas id="scholarshipLineChart"></canvas></div></div>
 <section id="college-waivers" class="min-w-0 scroll-mt-24 rounded-2xl border border-t-4 border-t-dyci-blue bg-white p-6 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900 xl:col-span-2" tabindex="-1" aria-labelledby="collegeWaiverTitle">
     <div class="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 id="collegeWaiverTitle" class="font-bold text-dyci-blue dark:text-blue-300">DYCI recorded waivers by college</h2>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Approved external scholarships by college. View details for all matching records, including amounts not yet recorded.</p></div>
+        <div><h2 id="collegeWaiverTitle" class="font-bold text-dyci-blue dark:text-blue-300">Scholarship benefits / waivers by college</h2>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">External scholarship benefit amounts by college. Saved term benefits are used first; otherwise the current catalog benefit is shown.</p></div>
         <p id="collegeWaiverTotal" class="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-bold tabular-nums text-dyci-blue dark:bg-slate-800 dark:text-blue-300"></p>
     </div>
     <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm">

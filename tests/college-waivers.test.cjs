@@ -8,7 +8,7 @@ assert(node('collegeWaiverRows').innerHTML.includes('View details'));
 ctx.openCollegeWaivers(0);assert(node('collegeWaiverDialog').open);assert(node('collegeWaiverRoster').innerHTML.includes('1,250.00'));assert(node('collegeWaiverRoster').innerHTML.includes('&lt;test&gt;'));assert(!node('collegeWaiverRoster').innerHTML.includes('900.00'));
 node('collegeWaiverSearch').value='not found';ctx.renderCollegeWaiverRoster();assert(node('collegeWaiverRoster').innerHTML.includes('No waiver records'));
 ctx.renderCollegeWaivers([{id:'1',status:'Approved',scholarships:['External grant'],year:'2026-2027',semester:'2nd Semester'}], '');
-ctx.openCollegeWaivers(0);assert(node('collegeWaiverRoster').innerHTML.includes('External grant'));assert(node('collegeWaiverRoster').innerHTML.includes('Not recorded'));assert(!node('collegeWaiverRows').innerHTML.includes('NaN'));
+ctx.openCollegeWaivers(0);assert(node('collegeWaiverRoster').innerHTML.includes('External grant'));assert(node('collegeWaiverRoster').innerHTML.includes('Amount not specified'));assert(!node('collegeWaiverRows').innerHTML.includes('NaN'));
 console.log('PASS: waiver details, amount, approval/scholarship filters, escaped names and search empty state.');
 
 assert.equal(ctx.waiverBenefitCents('50%'),null);assert.equal(ctx.waiverBenefitCents('PHP 10,000.50'),1000050);assert.equal(ctx.waiverBenefitCents('1000-2000'),null);
@@ -16,3 +16,7 @@ ctx.window.scholarshipCatalog=[['External grant','External and Government Grants
 ctx.renderCollegeWaivers([{id:'1',status:'Approved',scholarships:['External grant'],year:'2026-2027',semester:'2nd Semester'}],'');ctx.openCollegeWaivers(0);assert(node('collegeWaiverRoster').innerHTML.includes('2,000.00'));
 ctx.renderCollegeWaivers([{id:'1',status:'Approved',scholarships:['External grant'],awardDetails:{'External grant':{benefit:'PHP 500',status:'Approved'}}}],'');ctx.openCollegeWaivers(0);assert(node('collegeWaiverRoster').innerHTML.includes('500.00'));assert(!node('collegeWaiverRoster').innerHTML.includes('2,000.00'));
 console.log('PASS: benefit-derived waivers, historical priority, catalog fallback and non-money benefit exclusion.');
+
+ctx.renderCollegeWaivers([{id:'1',status:'Approved',scholarships:['External grant'],awardDetails:{'External grant':{benefit:'Per Government Program Guidelines (Per Batch; Approved Applicants Only)',status:'Approved'}}}],'');
+ctx.openCollegeWaivers(0);assert(node('collegeWaiverRoster').innerHTML.includes('Amount not specified'));assert(!node('collegeWaiverRoster').innerHTML.includes('Government Program Guidelines'));
+console.log('PASS: nonnumeric benefit descriptions do not appear in the amount column.');

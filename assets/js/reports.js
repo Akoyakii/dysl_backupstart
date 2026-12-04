@@ -315,8 +315,8 @@ function openCollegeWaivers(index) {
     if (college === undefined) return;
     selectedWaiverCollege = college;
     document.getElementById('collegeWaiverSearch').value = '';
-    document.getElementById('collegeWaiverHeading').textContent = college + ' - recorded waivers';
-    document.getElementById('collegeWaiverDescription').textContent = 'External scholarship benefits matching the report filters. Saved term benefits take precedence over current catalog benefits. Percentage or unspecified benefits are excluded from peso totals.';
+    document.getElementById('collegeWaiverHeading').textContent = college + ' - scholarship benefits';
+    document.getElementById('collegeWaiverDescription').textContent = 'Scholarship benefits for this college. Totals include specified peso amounts only.';
     const rows = collegeWaiverRecords.filter(row => row.college === college);
     const peso = new Intl.NumberFormat('en-PH', {style:'currency', currency:'PHP'});
     const summary = document.getElementById('collegeWaiverBreakdown');
@@ -337,7 +337,7 @@ function renderCollegeWaiverRoster() {
     const page = tablePage('collegeWaiverPages', rows, [selectedWaiverCollege,query,JSON.stringify(rows)], renderCollegeWaiverRoster);
     const peso = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP'});
     document.getElementById('collegeWaiverRosterCount').textContent = rows.length + ' matching records';
-    document.getElementById('collegeWaiverRoster').innerHTML = page.map(row => `<tr class="border-t dark:border-slate-700"><td class="px-4 py-3"><strong>${escapeHtml(row.name)}</strong><small class="block text-slate-500">${escapeHtml(row.id)}</small></td><td class="px-4 py-3">${escapeHtml(row.course)}</td><td class="px-4 py-3">${escapeHtml(row.scholarship)}</td><td class="px-4 py-3">${escapeHtml(String(row.year || ''))}<small class="block">${escapeHtml(String(row.semester || ''))}</small></td><td class="px-4 py-3 text-right tabular-nums">${row.recorded ? peso.format(row.cents/100) : escapeHtml(row.benefit || "Not recorded")}</td></tr>`).join('') || '<tr><td colspan="5" class="p-5 text-center text-slate-500">No waiver records match your search.</td></tr>';
+    document.getElementById('collegeWaiverRoster').innerHTML = page.map(row => `<tr class="border-t dark:border-slate-700"><td class="px-4 py-3"><strong>${escapeHtml(row.name)}</strong><small class="block text-slate-500">${escapeHtml(row.id)}</small></td><td class="px-4 py-3">${escapeHtml(row.course)}</td><td class="px-4 py-3">${escapeHtml(row.scholarship)}</td><td class="px-4 py-3">${escapeHtml(String(row.year || ''))}<small class="block">${escapeHtml(String(row.semester || ''))}</small></td><td class="px-4 py-3 text-right tabular-nums">${row.recorded ? peso.format(row.cents/100) : "Amount not specified"}</td></tr>`).join('') || '<tr><td colspan="5" class="p-5 text-center text-slate-500">No waiver records match your search.</td></tr>';
 }
 
 function renderAnalytics(){

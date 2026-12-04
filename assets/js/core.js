@@ -14,28 +14,35 @@ function tablePage(id, rows, filters, render) {
     const pageSize = Number(window._systemSettings?.pageSize) || 15;
     const key = JSON.stringify(filters);
     const lastPage = Math.max(1, Math.ceil(rows.length / pageSize));
-    const page = pager.dataset.filters === key ? Math.min(Number(pager.dataset.page), lastPage) : 1;
+    const savedPage = Number(pager.dataset.page);
+    const page = pager.dataset.filters === key && Number.isInteger(savedPage) ? Math.max(1, Math.min(savedPage, lastPage)) : 1;
     pager.dataset.filters = key;
     pager.dataset.page = page;
     const start = (page - 1) * pageSize;
     const end = Math.min(start + pageSize, rows.length);
-    if (!pager.firstElementChild) {
-        const button = 'rounded-lg border px-3 py-2 font-semibold dark:border-slate-700 disabled:opacity-50';
-        pager.innerHTML = `<span class="tabular-nums" aria-live="polite"></span>
-            <div class="flex gap-2"><button type="button" class="${button}">Previous</button>
-            <button type="button" class="${button}">Next</button></div>`;
-        pager.querySelectorAll("button").forEach((control, index) => {
-            control.addEventListener("click", () => {
-                pager.dataset.page = Number(pager.dataset.page) + (index === 0 ? -1 : 1);
-                render();
-            });
-        });
-    }
+    const button = 'rounded-lg border px-3 py-2 font-semibold dark:border-slate-700 disabled:opacity-50';
+    pager.innerHTML = `<span class="tabular-nums" aria-live="polite">Rows ${rows.length ? start + 1 : 0}\u2013${end} of ${rows.length} \u00b7 Page ${page} of ${lastPage}</span>
+        <div class="flex flex-wrap items-center gap-2"><button type="button" data-page="${page-1}" class="${button}" ${page === 1 ? 'disabled' : ''}>Previous</button><label class="flex items-center gap-2 text-sm">Page<input type="number" inputmode="numeric" min="1" max="${lastPage}" step="1" value="${page}" aria-label="Page number" title="Type a page number and press Enter" class="w-16 rounded-lg border bg-white px-2 py-2 text-center tabular-nums dark:border-slate-700 dark:bg-slate-900"><span>of ${lastPage}</span></label><button type="button" data-page="${page+1}" class="${button}" ${page === lastPage ? 'disabled' : ''}>Next</button></div>`;
+    pager.querySelectorAll('button[data-page]').forEach(control => control.addEventListener('click', () => {
+        if (control.disabled) return;
+        pager.dataset.page = control.dataset.page;
+        render();
+    }));
+    const pageInput = pager.querySelector('input');
+    const jump = () => {
+        const requested = Number(pageInput.value);
+        if (pageInput.value.trim() === '' || !Number.isInteger(requested)) { pageInput.value = page; return; }
+        const target = Math.max(1, Math.min(requested, lastPage));
+        pageInput.value = target;
+        if (target === page) return;
+        pager.dataset.page = target;
+        render();
+    };
+    pageInput.addEventListener('change', jump);
+    pageInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); jump(); pager.querySelector('input')?.focus(); }
+    });
     pager.hidden = rows.length <= pageSize;
-    pager.firstElementChild.textContent = `Rows ${start + 1}\u2013${end} of ${rows.length} \u00b7 Page ${page} of ${lastPage}`;
-    const [previous, next] = pager.querySelectorAll("button");
-    previous.disabled = page === 1;
-    next.disabled = page === lastPage;
     return rows.slice(start, end);
 }
 

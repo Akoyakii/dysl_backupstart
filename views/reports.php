@@ -40,7 +40,7 @@ $reportSections = ACTIVE_REPORT_GROUPS;
 <section id="college-waivers" class="min-w-0 scroll-mt-24 rounded-2xl border border-t-4 border-t-dyci-blue bg-white p-6 dark:border-slate-800 dark:border-t-dyci-gold dark:bg-slate-900 xl:col-span-2" tabindex="-1" aria-labelledby="collegeWaiverTitle">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div><h2 id="collegeWaiverTitle" class="font-bold text-dyci-blue dark:text-blue-300">DYCI recorded waivers by college</h2>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Approved recorded TES and TDP waivers. Select a college to view its scholar breakdown.</p></div>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Approved external scholarships by college. View details for all matching records, including amounts not yet recorded.</p></div>
         <p id="collegeWaiverTotal" class="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-bold tabular-nums text-dyci-blue dark:bg-slate-800 dark:text-blue-300"></p>
     </div>
     <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm">

@@ -1,0 +1,4 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('assets/js/core.js','utf8');const a=source.indexOf('function coverageSettingsOptions()'),b=source.indexOf('function renderAcademicLists(',a);
+const ctx={scholarshipCoverageGroups:{Tuition:['Tuition'],Laboratory:['Lab Fees']},academicLists:{coverageGroups:['Tuition','New group'],coverageFees:[{group:'New group',name:'Custom fee'},{group:'Laboratory',name:'Lab Fees'},{group:'Laboratory',name:'Additional lab'}]}};
+vm.createContext(ctx);vm.runInContext(source.slice(a,b),ctx);const result=ctx.coverageSettingsOptions();assert.deepEqual([...result.groups],['Tuition','Laboratory','New group']);assert.equal(result.fees.length,4);assert(result.fees.some(fee=>fee.name==='Custom fee'));assert.equal(result.fees.filter(fee=>fee.name==='Lab Fees').length,1);console.log('PASS: all default/custom groups and fees are included without duplicates.');

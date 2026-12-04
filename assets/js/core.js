@@ -78,6 +78,7 @@ function bindRecordControls() {
             resetSystemSettings,
         },
         change: {
+            renderCoverageFeeSuggestions,
             renderCollegeWaiverRoster,
             renderRenewalStudentMatches,
             renderAnalytics, renderActivity, renderScholars, renderScholarships, updateSelectedScholarships, updateScholarshipBenefitInput,
@@ -448,6 +449,19 @@ function renderAll(){
 
 let selectedProgramDepartmentId = "";
 
+function coverageSettingsOptions() {
+    const defaults = typeof scholarshipCoverageGroups === 'undefined' ? {} : scholarshipCoverageGroups;
+    const groups = [...new Set([...Object.keys(defaults), ...(academicLists.coverageGroups || []), ...(academicLists.coverageFees || []).map(fee => fee.group)])];
+    const fees = groups.flatMap(group => [...new Set([...(defaults[group] || []), ...(academicLists.coverageFees || []).filter(fee => fee.group === group).map(fee => fee.name)])].map(name => ({group,name})));
+    return {groups,fees};
+}
+
+function renderCoverageFeeSuggestions() {
+    const group = document.getElementById('coverageFeeGroup')?.value;
+    const list = document.getElementById('coverageFeeSuggestions');
+    if (list) list.innerHTML = coverageSettingsOptions().fees.filter(fee => !group || fee.group === group).map(fee => `<option value="${escapeHtml(fee.name)}"></option>`).join('');
+}
+
 function renderAcademicLists() {
     const departments = academicLists.departments || [];
     const departmentNames = new Map(departments.map(item => [String(item.id), item.name]));
@@ -494,11 +508,13 @@ function renderAcademicLists() {
     render("programList", programs, "program", "programs");
     const fees = document.getElementById("coverageFeeList");
     if (fees) {
-        updateSelectOptions("coverageFeeGroup", "Select a group", academicLists.coverageGroups || ["Tuition", "Laboratory", "Miscellaneous", "Other Fees"]);
-        const page = tablePage("coverageFeePages", academicLists.coverageFees || [], [], renderAcademicLists);
+        const coverage = coverageSettingsOptions();
+        updateSelectOptions("coverageFeeGroup", "Select a group", coverage.groups);
+        renderCoverageFeeSuggestions();
+        const page = tablePage("coverageFeePages", coverage.fees, [JSON.stringify(coverage.fees)], renderAcademicLists);
         fees.innerHTML = page.map(fee => `<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
             <b>${escapeHtml(fee.name)}</b><span class="text-slate-500">${escapeHtml(fee.group)}</span></li>`).join("")
-            || '<li class="px-3 py-2 text-sm text-slate-500">No custom coverage fees added.</li>';
+            || '<li class="px-3 py-2 text-sm text-slate-500">No coverage fees available.</li>';
     }
     const course = document.querySelector('#scholarForm select[name="course"]');
     const program = document.querySelector('#scholarForm select[name="program"]');

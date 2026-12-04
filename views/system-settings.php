@@ -35,30 +35,31 @@
     <section class="mt-6 rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <h2 class="text-lg font-bold">Scholarship coverage fees</h2>
         <p class="mt-1 text-sm text-slate-500">Add fee options to the Scholarship Library editor.</p>
-        <div class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <form data-submit="submitAcademicItem" class="grid items-end gap-3 rounded-xl border border-dyci-blue/15 p-4 sm:grid-cols-2 dark:border-slate-700">
-            <h3 class="text-sm font-bold">Create a group</h3>
+        <div class="mt-4 grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <form data-submit="submitAcademicItem" class="grid content-start gap-4 rounded-xl border border-dyci-blue/15 bg-slate-50/40 p-5 dark:bg-slate-800/20 dark:border-slate-700">
+            <h3 class="text-sm font-bold text-dyci-blue dark:text-blue-300">Create a coverage group</h3>
             <input type="hidden" name="kind" value="coverage-group">
-            <label class="min-w-0 flex-1 text-sm font-semibold">New group name
-                <input name="value" required maxlength="80" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+            <label class="block min-w-0 text-sm font-semibold">New group name
+                <input name="value" required maxlength="80" placeholder="e.g. Student services" class="mt-2 block min-h-11 w-full rounded-xl border bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800">
             </label>
-            <button type="submit" class="rounded-xl border border-dyci-blue/20 px-4 py-2.5 text-sm font-bold text-dyci-blue transition hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-800">Add group</button>
+            <button type="submit" class="min-h-11 w-full rounded-xl border border-dyci-blue/20 px-4 py-2.5 text-sm font-bold text-dyci-blue transition hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-800">Add group</button>
         </form>
-        <form data-submit="submitAcademicItem" class="grid items-end gap-3 rounded-xl border border-dyci-blue/15 p-4 sm:grid-cols-2 dark:border-slate-700">
-            <h3 class="text-sm font-bold sm:col-span-2">Add a fee to a group</h3>
+        <form data-submit="submitAcademicItem" class="grid content-start gap-4 rounded-xl border border-dyci-blue/15 bg-slate-50/40 p-5 sm:grid-cols-2 dark:bg-slate-800/20 dark:border-slate-700">
+            <h3 class="text-sm font-bold text-dyci-blue sm:col-span-2 dark:text-blue-300">Add a fee to a group</h3>
             <input type="hidden" name="kind" value="coverage">
-            <label class="text-sm font-semibold">Coverage group
-                <select id="coverageFeeGroup" name="group" required class="min-w-0 flex-1 rounded-xl border bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+            <label class="block min-w-0 text-sm font-semibold">Coverage group
+                <select id="coverageFeeGroup" data-change="renderCoverageFeeSuggestions" name="group" required class="mt-2 block min-h-11 w-full min-w-0 rounded-xl border bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800">
                     <option>Tuition</option><option>Laboratory</option><option>Miscellaneous</option><option>Other Fees</option>
                 </select>
             </label>
-            <label class="text-sm font-semibold">Fee name
-                <input name="value" required maxlength="80" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+            <label class="block min-w-0 text-sm font-semibold">Fee name
+                <input name="value" required maxlength="80" placeholder="Search existing fees or enter a new fee" list="coverageFeeSuggestions" class="mt-2 block min-h-11 w-full rounded-xl border bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800">
             </label>
-            <button type="submit" class="rounded-xl bg-dyci-blue px-4 py-2.5 text-sm font-bold text-white">Add fee</button>
+            <button type="submit" class="min-h-11 justify-self-start rounded-xl bg-dyci-blue sm:col-span-2 px-4 py-2.5 text-sm font-bold text-white">Add fee</button>
         </form>
         </div>
-        <h3 class="mt-5 text-sm font-bold text-dyci-blue dark:text-blue-300">Custom fees</h3>
+        <datalist id="coverageFeeSuggestions"></datalist>
+        <h3 class="mt-5 text-sm font-bold text-dyci-blue dark:text-blue-300">All coverage fees</h3>
         <ul id="coverageFeeList" class="mt-4 divide-y rounded-xl border dark:divide-slate-700 dark:border-slate-700"></ul>
         <nav id="coverageFeePages" aria-label="Coverage fee pages" class="table-pagination mt-3" hidden></nav>
     </section>

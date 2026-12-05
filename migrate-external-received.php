@@ -5,7 +5,7 @@ require __DIR__.'/includes/database.php';
 try {
     $db = recordsDatabase();
     // Append enum value so existing numeric enum positions retain their meaning.
-    $db->exec("ALTER TABLE scholarship_assignments MODIFY status ENUM('Approved','Pending','Not Approved','Received') NOT NULL DEFAULT 'Received'");
+    $db->exec("ALTER TABLE scholarship_assignments MODIFY status ENUM('Approved','Pending','Not Approved','Received') NOT NULL DEFAULT 'Pending'");
     $db->beginTransaction();
     if ($db->query('SELECT id FROM record_write_lock WHERE id=1 FOR UPDATE')->fetchColumn() === false) throw new RuntimeException('Missing write lock.');
     $catalog = array_column(scholarshipCatalog($db), null, 0);
@@ -16,7 +16,7 @@ try {
         $after = receivedScholarshipRecord($before, $row['kind'], $catalog);
         if ($after !== $before) { $save->execute([json_encode($after, JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE), $row['record_id']]); $changed++; }
     }
-    $assignments = $db->query("SELECT id,scholarship,status FROM scholarship_assignments WHERE status IN ('Pending','Received')")->fetchAll(PDO::FETCH_ASSOC);
+    $assignments = $db->query("SELECT id,scholarship,status FROM scholarship_assignments WHERE status IN ('Pending','Approved','Received')")->fetchAll(PDO::FETCH_ASSOC);
     $save = $db->prepare('UPDATE scholarship_assignments SET status=? WHERE id=?'); $queueChanged = 0;
     foreach ($assignments as $row) {
         $record = receivedScholarshipRecord(['scholarship'=>[$row['scholarship']],'status'=>$row['status']], 'scholars', $catalog);

@@ -25,17 +25,17 @@ function scholarshipCodeDescription(name) {
 
 function renderDashboardMetrics() {
 
-    const statuses = ["Approved", "Received", "Not Approved"];
+    const statuses = ["Approved", "Pending", "Received", "Not Approved"];
     const counts = new Map(statuses.map(status => [status, 0]));
     for (const {status} of scholars) {
         if (counts.has(status)) counts.set(status, counts.get(status) + 1);
     }
-    const [approved, pending, rejected] = counts.values();
-    const total = approved + pending + rejected;
+    const [approved, pending, received, rejected] = counts.values();
+    const total = approved + pending + received + rejected;
     const usage = scholarshipUsageEntries(discountHistory, "").slice(0, 10);
 
     document.getElementById("dashboardStatusSummary").textContent = total
-        ? `${approved} approved, ${pending} received, ${rejected} not approved` : "No scholar decisions to show.";
+        ? `${approved} approved, ${pending} pending, ${received} received, ${rejected} not approved` : "No scholar decisions to show.";
     const chartAvailable = typeof Chart !== "undefined";
     document.getElementById("dashboardUsageSummary").textContent = usage.length
         ? (chartAvailable ? "Top ten programs by recorded scholarship assignments." : usage.map(([name, count]) => `${name} (${count})`).join(", "))
@@ -115,7 +115,7 @@ function renderDashboardMetrics() {
             type: "doughnut",
             data: {
                 labels: statuses,
-                datasets: [{data: [approved, pending, rejected], backgroundColor: ["#15976f", "#d9a11b", "#d95370"], borderWidth: 0}]
+                datasets: [{data: [approved, pending, received, rejected], backgroundColor: ["#15976f", "#d9a11b", "#2563eb", "#d95370"], borderWidth: 0}]
             },
             options: {...options, cutout: "65%", plugins: {legend: {display: true, position: "right",
                 labels: {color: ticks, boxWidth: 12, padding: 10, font: {size: 12}}}}}
@@ -285,7 +285,7 @@ function renderCollegeWaivers(rows, selectedScholarship) {
         for (const name of new Set(row.scholarships || [])) {
             if (!external(name) || (selectedScholarship && name !== selectedScholarship)) continue;
             const detail = row.awardDetails?.[name];
-            if ((detail?.status || status) !== 'Approved') continue;
+            if (!['Received','Approved'].includes(detail?.status || status)) continue;
             const catalog = (window.scholarshipCatalog || []).find(item => item[0] === name);
             // Historical benefits take precedence; today's catalog is only a fallback.
             const benefit = detail && Object.hasOwn(detail, 'benefit') ? detail.benefit : catalog?.[4];

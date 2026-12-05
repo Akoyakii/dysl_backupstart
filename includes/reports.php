@@ -38,6 +38,7 @@ const SUMMARY_METRICS = [
     'assignments' => 'Scholarship assignments',
     'types' => 'Scholarship types',
     'Approved' => 'Approved assignments',
+    'Pending' => 'Pending assignments',
     'Received' => 'Received assignments',
     'Not Approved' => 'Not approved assignments',
     'unknown' => 'Assignments with unknown status',
@@ -240,7 +241,7 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                     canonicalReportYear($scholar['period'] ?? '') === $year &&
                     ($scholar['semester'] ?? '') === $row['semester'] ? ($scholar['status'] ?? '') : ''
                 );
-                $status = in_array($status, ['Approved', 'Received', 'Not Approved'], true) ? $status : 'unknown';
+                $status = in_array($status, ['Approved', 'Pending', 'Received', 'Not Approved'], true) ? $status : 'unknown';
                 $grants = array_intersect(['TES', 'TDP'], $row['scholarships']);
                 foreach (array_unique($row['scholarships']) as $name) {
                     if ($scholarshipFilter !== '' && $name !== $scholarshipFilter) continue;
@@ -259,7 +260,7 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                     $assignment = json_encode([$row['id'], $name, $year, $row['semester']], JSON_THROW_ON_ERROR);
                     $groups[$key]['assignments'][$assignment] ??= $awardStatus;
                     $groups[$key]['types'][$name] = true;
-                    if ($awardStatus === 'Approved' && count($grants) === 1 && in_array($name, $grants, true) &&
+                    if (in_array($awardStatus, ['Approved','Received'], true) && count($grants) === 1 && in_array($name, $grants, true) &&
                         isset($row['waivedAmount']) && is_numeric($row['waivedAmount'])) {
                         $groups[$key]['waived'][$assignment] ??= (float) $row['waivedAmount'];
                     }
@@ -276,16 +277,16 @@ function reportRows(string $report, array $records, array $audit, string $groupB
             }
             break;
         case 'scholarship-types-summary':
-            yield ['Scholarship type', 'Category', 'Coverage', 'Benefit / rate', 'Availments', 'Unique students', 'Approved', 'Received', 'Not approved', 'Amount waived (PHP)'];
+            yield ['Scholarship type', 'Category', 'Coverage', 'Benefit / rate', 'Availments', 'Unique students', 'Approved', 'Pending', 'Received', 'Not approved', 'Amount waived (PHP)'];
             $catalog = array_column($records['catalog'] ?? scholarshipCatalog(), null, 0);
             $scholarsById = array_column($records['scholars'], null, 'id');
             $summary = [];
             foreach ($records['discountHistory'] as $discount) {
-                $status = $scholarsById[$discount['id']]['status'] ?? 'Received';
+                $status = $scholarsById[$discount['id']]['status'] ?? 'Pending';
                 $waived = (float) ($discount['waivedAmount'] ?? 0);
                 $list = array_unique($discount['scholarships']);
                 foreach ($list as $scholarship) {
-                    $summary[$scholarship] ??= ['count' => 0, 'students' => [], 'Approved' => 0, 'Received' => 0, 'Not Approved' => 0, 'waived' => 0.0];
+                    $summary[$scholarship] ??= ['count' => 0, 'students' => [], 'Approved' => 0, 'Pending' => 0, 'Received' => 0, 'Not Approved' => 0, 'waived' => 0.0];
                     $summary[$scholarship]['count']++;
                     $summary[$scholarship]['students'][$discount['id']] = true;
                     $external = in_array($scholarship, ['TES', 'TDP'], true);
@@ -293,7 +294,7 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                     if (isset($summary[$scholarship][$decision])) {
                         $summary[$scholarship][$decision]++;
                     }
-                    if ($external && $decision === 'Approved') $summary[$scholarship]['waived'] += $waived;
+                    if ($external && in_array($decision, ['Approved','Received'], true)) $summary[$scholarship]['waived'] += $waived;
                 }
             }
             ksort($summary, SORT_NATURAL | SORT_FLAG_CASE);
@@ -307,6 +308,7 @@ function reportRows(string $report, array $records, array $audit, string $groupB
                     $row['count'],
                     count($row['students']),
                     $row['Approved'],
+                    $row['Pending'],
                     $row['Received'],
                     $row['Not Approved'],
                     number_format($row['waived'], 2, '.', ''),

@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS scholarship_assignments (
     scholarship VARCHAR(120) NOT NULL,
     school_year VARCHAR(20) NOT NULL,
     semester VARCHAR(32) NOT NULL,
-    status ENUM('Approved', 'Pending', 'Not Approved', 'Received') NOT NULL DEFAULT 'Received',
+    status ENUM('Approved', 'Pending', 'Not Approved', 'Received') NOT NULL DEFAULT 'Pending',
     source_year VARCHAR(20) DEFAULT NULL,
     source_semester VARCHAR(32) DEFAULT NULL,
     created_at DATETIME NOT NULL,

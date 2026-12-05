@@ -83,7 +83,7 @@ function renderScholars(){
             return verified && isActiveTerm(verified.year, verified.semester) ? "Review semester scholarships" : "";
         }
         if (student.enrollmentStatus === "Not enrolled") return "Not enrolled";
-        if (student.status === "Received") return "Scholarship received; awaiting approval";
+        if (student.status === "Pending") return "Awaiting scholarship receipt";
         if (!scholarshipNames(student).length) return "Scholarship review needed";
         if (semester === "2nd Semester" && /\b4th Year$/i.test(student.course || "")) return "Review graduation status";
         return "";
@@ -171,7 +171,8 @@ function resetScholarFilters() {
 function scholarStatus(status) {
     const colors = {
         Approved: "text-emerald-800 dark:text-emerald-300",
-        Received: "text-amber-800 dark:text-amber-300",
+        Received: "text-emerald-800 dark:text-emerald-300",
+        Pending: "text-amber-800 dark:text-amber-300",
     };
     return `<span class="text-xs font-semibold ${colors[status] || ""}">${escapeHtml(status)}</span>`;
 }
@@ -380,8 +381,8 @@ function showViewHistoryPeriod(student, history, period, current, order) {
     if (decision) {
         decision.dataset.studentId = student.id;
         const pendingGrant = scholarshipNames(student).find(name => ["TES", "TDP"].includes(name));
-        decision.classList.toggle("hidden", !(isCurrent && pendingGrant && student.status === "Received"));
-        decision.querySelector("button").textContent = pendingGrant ? "Approve " + pendingGrant : "Approve external scholarship";
+        decision.classList.toggle("hidden", !(isCurrent && pendingGrant && student.status === "Pending"));
+        decision.querySelector("button").textContent = pendingGrant ? "Mark " + pendingGrant + " received" : "Mark external scholarship received";
     }
     const catalog = new Map((window.scholarshipCatalog || []).map(entry => [entry[0], entry]));
     const awards = names.map(name => {
@@ -560,7 +561,7 @@ async function decideScholar(status) {
         await requestRecords({action: "decide-scholar", id, status}, student && {...student, status});
         if (!document.getElementById("viewModal").classList.contains("hidden") &&
             controls.dataset.studentId === id) openViewModal(id);
-        showToast("External scholarship approved.");
+        showToast("External scholarship marked received.");
     } catch (error) {
         showToast(error.message);
     } finally {
@@ -854,14 +855,14 @@ async function submitEnrollmentRenewals(event) {
 function renderRenewalQueue() {
     const tbody = document.getElementById("renewalQueueRows");
     if (!tbody) return;
-    const pendingTotal = renewals.filter(r => r.status === "Received").length;
+    const pendingTotal = renewals.filter(r => r.status === "Pending").length;
     const badge = document.getElementById("renewalPendingBadge");
-    if (badge) badge.textContent = `${pendingTotal} received`;
+    if (badge) badge.textContent = `${pendingTotal} pending`;
 
     const years = [...new Set(renewals.map(r => r.school_year).filter(Boolean))].sort().reverse();
     const year = updateSelectOptions("renewalQueueYear", "All years", years);
     const semester = document.getElementById("renewalQueueSemester")?.value || "";
-    const status = document.getElementById("renewalQueueStatus")?.value ?? "Received";
+    const status = document.getElementById("renewalQueueStatus")?.value ?? "Pending";
     const query = (document.getElementById("renewalQueueSearch")?.value || "").trim().toLowerCase();
 
     const matches = renewals.filter(r =>
@@ -876,8 +877,8 @@ function renderRenewalQueue() {
         <td class="px-3 py-2.5 font-semibold text-dyci-blue dark:text-blue-300">${escapeHtml(r.scholarship)}</td>
         <td class="px-3 py-2.5 whitespace-nowrap"><span class="block tabular-nums">${escapeHtml(r.school_year)}</span><span class="text-xs text-slate-500">${escapeHtml(r.semester)}</span></td>
         <td class="px-3 py-2.5">${scholarStatus(r.status)}</td>
-        <td class="px-3 py-2.5">${r.status === "Received" ? `<div class="flex flex-wrap gap-2">
-            <button type="button" data-click="decideRenewal" data-renewal-id="${r.id}" data-status="Approved" class="rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60">Approve</button>
+        <td class="px-3 py-2.5">${r.status === "Pending" ? `<div class="flex flex-wrap gap-2">
+            <button type="button" data-click="decideRenewal" data-renewal-id="${r.id}" data-status="Received" class="rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60">Mark received</button>
         </div>` : `<span class="text-xs tabular-nums text-slate-500">${escapeHtml(formatPhilippineTime(r.updated))}</span>`}</td>
     </tr>`).join("") : '<tr><td colspan="5" class="p-6 text-center text-slate-500">No renewal records match these filters.</td></tr>';
 }
@@ -885,7 +886,7 @@ function renderRenewalQueue() {
 async function decideRenewal(id, status) {
     try {
         await requestRecords({action: "decide-renewal", id, status});
-        showToast(status === "Approved" ? "Renewal approved." : "Renewal marked not approved.");
+        showToast(status === "Received" ? "Scholarship marked received." : "Renewal marked not approved.");
     } catch (error) {
         showToast(error.message);
     }

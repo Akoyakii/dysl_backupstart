@@ -64,9 +64,14 @@ function receivedScholarshipRecord(array $record, string $kind, array $catalog):
         return false;
     };
     $names = (array) ($record[$kind === 'scholars' ? 'scholarship' : 'scholarships'] ?? []);
-    if (in_array($record['status'] ?? '', ['Pending', 'Received'], true)) $record['status'] = $external($names) ? 'Received' : 'Approved';
+    if ($external($names)) {
+        if (($record['status'] ?? '') === 'Approved') $record['status'] = 'Received';
+    } elseif (in_array($record['status'] ?? '', ['Pending','Received'], true)) $record['status'] = 'Approved';
     foreach ($record['awardDetails'] ?? [] as $name => $detail) {
-        if (is_array($detail) && in_array($detail['status'] ?? '', ['Pending', 'Received'], true)) $record['awardDetails'][$name]['status'] = $external([$name]) ? 'Received' : 'Approved';
+        if (!is_array($detail)) continue;
+        if ($external([$name])) {
+            if (($detail['status'] ?? '') === 'Approved') $record['awardDetails'][$name]['status'] = 'Received';
+        } elseif (in_array($detail['status'] ?? '', ['Pending','Received'], true)) $record['awardDetails'][$name]['status'] = 'Approved';
     }
     return $record;
 }
@@ -119,7 +124,7 @@ function insertRecord(PDOStatement $insert, string $kind, array $record): void
 
 function validateRecord(string $kind, array $record): array
 {
-    if (in_array($kind, ['scholars','discountHistory'], true) && ($record['status'] ?? '') === 'Pending') $record = receivedScholarshipRecord($record, $kind, array_column(scholarshipCatalog(), null, 0));
+    if (in_array($kind, ['scholars','discountHistory'], true) && in_array($record['status'] ?? '', ['Pending','Approved','Received'], true)) $record = receivedScholarshipRecord($record, $kind, array_column(scholarshipCatalog(), null, 0));
     $fields = [
         'scholars' => ['id', 'name', 'course', 'status', 'updated'],
         'discountHistory' => ['id', 'name', 'year', 'semester'],
@@ -351,11 +356,11 @@ function hasTesOrTdp(array $names): bool
 
 function validateScholarshipStatus(array $names, string $status): void
 {
-    if (!in_array($status, ['Approved', 'Received'], true)) {
+    if (!in_array($status, ['Approved', 'Pending', 'Received'], true)) {
         throw new InvalidArgumentException('Choose a valid scholarship status.');
     }
     if (!hasTesOrTdp($names) && $status !== 'Approved') {
-        throw new InvalidArgumentException('Only TES and TDP can be Received. Other scholarships are Approved.');
+        throw new InvalidArgumentException('Only TES and TDP can be Pending. Other scholarships are Approved.');
     }
 }
 
@@ -400,7 +405,7 @@ function decidePendingScholar(PDO $db, array $request): array
     $id = $request['id'] ?? null;
     $status = $request['status'] ?? null;
     if (!is_string($id) || trim($id) === '' || strlen($id) > 255 ||
-        !in_array($status, ['Approved'], true)) {
+        !in_array($status, ['Received'], true)) {
         throw new InvalidArgumentException('Choose a student and a valid decision.');
     }
     $select = $db->prepare("SELECT payload FROM records WHERE kind = 'scholars' AND student_id = ? FOR UPDATE");
@@ -410,7 +415,7 @@ function decidePendingScholar(PDO $db, array $request): array
         throw new DomainException('The student record could not be found.');
     }
     $scholar = json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
-    if (!in_array($scholar['status'], ['Pending', 'Received'], true)) {
+    if ($scholar['status'] !== 'Pending') {
         throw new DomainException('This record has already been decided. Refresh records to see its current status.');
     }
     if (!hasTesOrTdp((array) ($scholar['scholarship'] ?? []))) {
@@ -422,10 +427,10 @@ function decidePendingScholar(PDO $db, array $request): array
     $update->execute([json_encode($scholar, JSON_THROW_ON_ERROR), $id]);
     $saveHistory = $db->prepare("UPDATE records SET payload = ? WHERE record_id = ?");
     updateScholarDiscountHistory($db, $saveHistory, $scholar, true);
-    $assignment = $db->prepare("UPDATE scholarship_assignments SET status = 'Approved', updated_at = UTC_TIMESTAMP()
-        WHERE student_id = ? AND school_year = ? AND semester = ? AND scholarship IN ('TES', 'TDP') AND status IN ('Pending', 'Received')");
+    $assignment = $db->prepare("UPDATE scholarship_assignments SET status = 'Received', updated_at = UTC_TIMESTAMP()
+        WHERE student_id = ? AND school_year = ? AND semester = ? AND scholarship IN ('TES', 'TDP') AND status = 'Pending'");
     $assignment->execute([$id, canonicalReportYear($scholar['period'] ?? ''), $scholar['semester'] ?? '']);
-    return ['reference' => $id, 'before' => ['Status' => 'Received'], 'after' => ['Status' => $status]];
+    return ['reference' => $id, 'before' => ['Status' => 'Pending'], 'after' => ['Status' => $status]];
 }
 
 function currentSchoolYear(?PDO $db = null): string
@@ -670,7 +675,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
     }
     $external = array_intersect(['TES', 'TDP'], (array) $updated['scholarship']);
     $sameGrant = $external && array_intersect($external, $originalNames);
-    $updated['status'] = !$updated['scholarship'] ? 'Not assigned' : ($external ? ($sameGrant && $scholar['status'] === 'Approved' ? 'Approved' : 'Received') : 'Approved');
+    $updated['status'] = !$updated['scholarship'] ? 'Not assigned' : ($external ? ($sameGrant && in_array($scholar['status'], ['Approved','Received'], true) ? 'Received' : 'Pending') : 'Approved');
     if (!$sameGrant) unset($updated['waivedAmount']);
     if (array_key_exists('enrollmentStatus', $request)) $updated['enrollmentStatus'] = $request['enrollmentStatus'];
     if (array_key_exists('waivedAmount', $request)) {
@@ -687,7 +692,7 @@ function editScholarAssignments(PDO $db, array $request): ?array
         $catalog = scholarshipCatalog($db);
         $allowed = array_merge($originalNames, array_column($catalog, 0));
         if (!$names || array_diff($names, $allowed) || count(array_unique($names)) !== count($names) ||
-            !in_array($validated['status'], ['Approved', 'Received'], true)) {
+            !in_array($validated['status'], ['Approved', 'Pending', 'Received'], true)) {
             throw new InvalidArgumentException('Choose valid scholarships and a status.');
         }
         $historyStmt = $db->prepare("SELECT payload FROM records WHERE kind = 'discountHistory' AND BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.id')) = ?");
@@ -750,8 +755,8 @@ function updateScholarDiscountHistory(PDO $db, PDOStatement $save, array $schola
         if ($approveGrant) {
             foreach (array_intersect(['TES', 'TDP'], $payload['scholarships'] ?? []) as $grant) {
                 if (!in_array($grant, $scholar['scholarship'], true)) continue;
-                $payload['status'] = 'Approved';
-                $payload['awardDetails'][$grant]['status'] = 'Approved';
+                $payload['status'] = 'Received';
+                $payload['awardDetails'][$grant]['status'] = 'Received';
             }
         } else {
             $payload['scholarships'] = $scholar['scholarship'];
@@ -864,13 +869,13 @@ function newScholarRecords(array $scholar, ?PDO $db = null): array
         throw new InvalidArgumentException('Enter two consecutive years, such as 2026-2027.');
     }
     $scholar['period'] = $period;
-    $scholar['status'] = hasTesOrTdp((array) ($scholar['scholarship'] ?? [])) ? 'Received' : 'Approved';
+    $scholar['status'] = hasTesOrTdp((array) ($scholar['scholarship'] ?? [])) ? 'Pending' : 'Approved';
     $scholar = validateRecord('scholars', $scholar);
     $names = $scholar['scholarship'];
     $catalog = scholarshipCatalog($db);
     $knownNames = array_column(array_filter($catalog, static fn($item) => empty($item[6])), 0);
     if (!$names || array_diff($names, $knownNames) || count(array_unique($names)) !== count($names) ||
-        !in_array($scholar['status'], ['Approved', 'Received'], true)) {
+        !in_array($scholar['status'], ['Approved', 'Pending', 'Received'], true)) {
         throw new InvalidArgumentException('Choose valid, active scholarships and a status.');
     }
     $maxResidency = $db ? (int) (readSystemSettings($db)['maxResidencyYears'] ?? 5) : 5;
@@ -886,7 +891,7 @@ function newScholarRecords(array $scholar, ?PDO $db = null): array
     foreach ($catalog as $item) {
         if (in_array($item[0], $names, true)) {
             $historyEntry['awardDetails'][$item[0]] = ['coverage' => $item[3], 'benefit' => $item[4],
-                'status' => hasTesOrTdp([$item[0]]) ? 'Received' : 'Approved'];
+                'status' => hasTesOrTdp([$item[0]]) ? 'Pending' : 'Approved'];
         }
     }
     if (isset($scholar['waivedAmount'])) {
@@ -909,7 +914,7 @@ function readRenewals(PDO $db): array
             ORDER BY updated_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
         $statusCatalog = array_column(scholarshipCatalog($db), null, 0);
         foreach ($rows as &$row) {
-            if (in_array($row['status'], ['Pending', 'Received'], true)) {
+            if (in_array($row['status'], ['Pending', 'Approved', 'Received'], true)) {
                 $record = receivedScholarshipRecord(['scholarship'=>[$row['scholarship']], 'status'=>$row['status']], 'scholars', $statusCatalog);
                 $row['status'] = $record['status'];
             }
@@ -1164,14 +1169,14 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         $details = [];
         foreach ($names as $name) {
             $status = hasTesOrTdp([$name])
-                ? 'Received' : 'Approved';
+                ? 'Pending' : 'Approved';
             $insert->execute([$id, $student['name'], $student['course'], $name, $year, $term, $status, $previousYear, $previousTerm]);
             $details[$name] = ['status' => $status, 'coverage' => $byName[$name][3], 'benefit' => $byName[$name][4]];
             $result['created']++;
         }
         if (empty($student['scholarship']) && $atTarget(['year' => $student['period'] ?? '', 'semester' => $student['semester'] ?? ''])) {
             $student['scholarship'] = $names;
-            $student['status'] = in_array('Received', array_column($details, 'status'), true) ? 'Received' : 'Approved';
+            $student['status'] = in_array('Pending', array_column($details, 'status'), true) ? 'Pending' : 'Approved';
             $student['updated'] = gmdate('Y-m-d H:i') . ' UTC';
             $saveEnrollment->execute([json_encode($student, JSON_THROW_ON_ERROR), $id]);
         }
@@ -1188,7 +1193,7 @@ function decideRenewal(PDO $db, array $request): array
 {
     $id = filter_var($request['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     $status = $request['status'] ?? null;
-    if ($id === false || !in_array($status, ['Approved'], true)) {
+    if ($id === false || !in_array($status, ['Received'], true)) {
         throw new InvalidArgumentException('Choose a valid renewal record and decision.');
     }
     $select = $db->prepare('SELECT * FROM scholarship_assignments WHERE id = ? FOR UPDATE');
@@ -1197,7 +1202,7 @@ function decideRenewal(PDO $db, array $request): array
     if (!$row) {
         throw new DomainException('The renewal record could not be found.');
     }
-    if (!in_array($row['status'], ['Pending', 'Received'], true)) {
+    if ($row['status'] !== 'Pending') {
         throw new DomainException('This renewal has already been decided. Refresh records to see its current status.');
     }
     if (!hasTesOrTdp([(string) $row['scholarship']])) {
@@ -1206,7 +1211,7 @@ function decideRenewal(PDO $db, array $request): array
     $update = $db->prepare('UPDATE scholarship_assignments SET status = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?');
     $update->execute([$status, $id]);
 
-    if ($status === 'Approved') {
+    if ($status === 'Received') {
         $history = $db->prepare("SELECT record_id, payload FROM records WHERE kind = 'discountHistory'
             AND BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.id')) = ? FOR UPDATE");
         $history->execute([$row['student_id']]);
@@ -1238,7 +1243,7 @@ function decideRenewal(PDO $db, array $request): array
                 'year' => $row['school_year'],
                 'semester' => $row['semester'],
                 'scholarships' => [$row['scholarship']],
-                'status' => 'Approved',
+                'status' => 'Received',
             ]);
         }
     }
@@ -1247,7 +1252,7 @@ function decideRenewal(PDO $db, array $request): array
         'reference' => $row['student_id'],
         'Scholarship' => $row['scholarship'],
         'Term' => $row['school_year'] . ' · ' . $row['semester'],
-        'before' => ['Status' => 'Received'],
+        'before' => ['Status' => 'Pending'],
         'after' => ['Status' => $status],
     ];
 }

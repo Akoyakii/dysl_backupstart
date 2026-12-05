@@ -19,7 +19,7 @@
             <select id="scholarDepartment" data-change="renderScholars" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800"><option value="">All colleges / departments</option></select>
         </label>
         <label class="text-sm font-semibold">Status
-            <select id="filter" data-change="renderScholars" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800"><option value="All Status">All statuses</option><option>Approved</option><option>Received</option></select>
+            <select id="filter" data-change="renderScholars" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800"><option value="All Status">All statuses</option><option>Approved</option><option>Pending</option><option>Received</option></select>
         </label>
         <label class="text-sm font-semibold">Scholarship
             <select id="scholarshipFilter" data-change="renderScholars" class="mt-1 block w-full rounded-xl border bg-slate-50 px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-800"><option value="">All scholarships</option></select>
@@ -36,10 +36,10 @@
     <summary class="flex cursor-pointer list-none items-center gap-4 border-l-4 border-dyci-gold px-5 py-4 font-bold text-dyci-blue hover:bg-blue-50/60 dark:text-blue-300 dark:hover:bg-slate-800">
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-dyci-blue text-lg text-white" aria-hidden="true">↻</span>
         <span class="min-w-0 flex-1"><span class="block">Scholarship renewal workspace</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Choose a term, select enrolled students, then review their scholarships.</span></span>
-        <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 received</span>
+        <span id="renewalPendingBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300">0 pending</span>
     </summary>
     <div class="grid gap-6 border-t p-4 sm:p-5">
-<div class="rounded-xl bg-blue-50 p-4 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200"><p class="font-bold text-dyci-blue dark:text-blue-300">What would you like to do?</p><div class="mt-2 grid gap-3 md:grid-cols-3"><p><strong>Renew scholarships</strong><br>Select the target term and students below.</p><p><strong>Review received requests</strong><br>Open the renewal queue at the bottom.</p><p><strong>Import students</strong><br>One enrollment roster adds new profiles, updates existing details, and processes renewals.</p></div></div>
+<div class="rounded-xl bg-blue-50 p-4 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200"><p class="font-bold text-dyci-blue dark:text-blue-300">What would you like to do?</p><div class="mt-2 grid gap-3 md:grid-cols-3"><p><strong>Renew scholarships</strong><br>Select the target term and students below.</p><p><strong>Review pending requests</strong><br>Open the renewal queue at the bottom.</p><p><strong>Import students</strong><br>One enrollment roster adds new profiles, updates existing details, and processes renewals.</p></div></div>
         <?php if ($isAdmin): ?>
         <section class="rounded-xl border border-dyci-blue/15 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <div class="mb-4 border-l-4 border-dyci-gold pl-3"><h2 class="text-xl font-bold text-dyci-blue dark:text-blue-300">Renew scholarships for enrolled students</h2><p class="mt-1 text-sm text-slate-500">Complete the three steps below. Existing enrollment and scholarship rules still apply.</p></div>
@@ -99,7 +99,7 @@
         <?php endif; ?>
 
         <details class="rounded-xl border dark:border-slate-800">
-            <summary class="flex cursor-pointer items-center gap-3 px-4 py-3"><span class="font-bold text-dyci-blue dark:text-blue-300">Received renewal decisions &amp; history</span><span class="text-xs text-slate-500">Review requests after enrollment is submitted</span></summary>
+            <summary class="flex cursor-pointer items-center gap-3 px-4 py-3"><span class="font-bold text-dyci-blue dark:text-blue-300">Pending renewal decisions &amp; history</span><span class="text-xs text-slate-500">Review requests after enrollment is submitted</span></summary>
             <section class="border-t bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label class="text-xs font-semibold">Target year
@@ -109,7 +109,7 @@
                     <select id="renewalQueueSemester" data-change="renderRenewalQueue" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"><option value="">All semesters</option><?php foreach (SCHOLAR_SEMESTERS as $semester): ?><option><?= $semester ?></option><?php endforeach; ?></select>
                 </label>
                 <label class="text-xs font-semibold">Status
-                    <select id="renewalQueueStatus" data-change="renderRenewalQueue" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"><option value="Received" selected>Received</option><option value="">All statuses</option><option>Approved</option></select>
+                    <select id="renewalQueueStatus" data-change="renderRenewalQueue" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"><option value="Pending" selected>Pending</option><option value="">All statuses</option><option>Received</option><option>Approved</option></select>
                 </label>
                 <label class="text-xs font-semibold">Search queue
                     <input id="renewalQueueSearch" type="search" data-input="renderRenewalQueue" placeholder="Name, ID, scholarship" class="mt-1 block w-full rounded-xl border bg-white px-3 py-2 text-sm font-normal dark:border-slate-700 dark:bg-slate-900">

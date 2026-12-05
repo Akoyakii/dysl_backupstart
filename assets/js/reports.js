@@ -348,6 +348,53 @@ function renderCollegeWaiverRoster() {
     document.getElementById('collegeWaiverRoster').innerHTML = page.map(row => `<tr class="border-t dark:border-slate-700"><td class="px-4 py-3"><strong>${escapeHtml(row.name)}</strong><small class="block text-slate-500">${escapeHtml(row.id)}</small></td><td class="px-4 py-3">${escapeHtml(row.course)}</td><td class="px-4 py-3">${escapeHtml(row.scholarship)}</td><td class="px-4 py-3">${escapeHtml(String(row.year || ''))}<small class="block">${escapeHtml(String(row.semester || ''))}</small></td><td class="px-4 py-3 text-right tabular-nums">${row.recorded ? peso.format(row.cents/100) : "Amount not specified"}</td></tr>`).join('') || '<tr><td colspan="5" class="p-5 text-center text-slate-500">No waiver records match your search.</td></tr>';
 }
 
+let selectedReportMetric = "";
+
+function reportMetricDetails(metric, history, catalog, selectedScholarship) {
+    const assignments = history.flatMap(row => (row.scholarships || [])
+        .filter(name => !selectedScholarship || name === selectedScholarship)
+        .map(name => [row.name || "", row.id || "", name, row.year || "", row.semester || ""]));
+    if (metric === "availments") return {title:"Scholarship availments", columns:["Student", "Student ID", "Scholarship", "School year", "Semester"], rows:assignments};
+    if (metric === "students") {
+        const students = new Map();
+        for (const row of history) {
+            if (!students.has(row.id)) students.set(row.id, [row.name || "", row.id || "", new Set()]);
+            for (const name of row.scholarships || []) if (!selectedScholarship || name === selectedScholarship) students.get(row.id)[2].add(name);
+        }
+        return {title:"Students covered", columns:["Student", "Student ID", "Scholarships"], rows:[...students.values()].map(([name,id,names]) => [name,id,[...names].join(", ")])};
+    }
+    if (metric === "programs") return {title:"Programs available", columns:["Scholarship program", "Category", "Coverage", "Benefit"], rows:catalog.map(item => [item[0],item[1],item[3],item[4]])};
+    if (metric === "years") {
+        const years = [...new Set(history.map(row => row.year))].sort();
+        return {title:"School years tracked", columns:["School year", "Semesters", "Students", "Scholarship availments"], rows:years.map(year => {
+            const records = history.filter(row => row.year === year);
+            return [year,[...new Set(records.map(row => row.semester))].join(", "),new Set(records.map(row => row.id)).size,assignments.filter(row => row[3] === year).length];
+        })};
+    }
+    return null;
+}
+
+function openReportMetric(metric) {
+    if (!["availments","students","programs","years"].includes(metric)) return;
+    selectedReportMetric = metric;
+    document.getElementById("reportMetricSearch").value = "";
+    renderReportMetric();
+    document.getElementById("reportMetricDialog").showModal();
+}
+
+function renderReportMetric() {
+    const details = reportMetricDetails(selectedReportMetric, getFilteredHistory(), window.scholarshipCatalog || [], document.getElementById("analyticsScholarship")?.value || "");
+    if (!details) return;
+    const query = document.getElementById("reportMetricSearch").value.trim().toLowerCase();
+    const rows = details.rows.filter(row => row.join(" ").toLowerCase().includes(query));
+    const page = tablePage("reportMetricPages", rows, [selectedReportMetric,query,JSON.stringify(details.rows)], renderReportMetric);
+    document.getElementById("reportMetricHeading").textContent = details.title;
+    document.getElementById("reportMetricDescription").textContent = selectedReportMetric === "programs" ? "All scholarship programs in the catalog; analytics filters do not apply to this count." : "Records matching the selected analytics school year, semester, and scholarship.";
+    document.getElementById("reportMetricCount").textContent = `${rows.length} of ${details.rows.length} records`;
+    document.getElementById("reportMetricColumns").innerHTML = `<tr>${details.columns.map(label => `<th scope="col" class="px-4 py-3">${escapeHtml(label)}</th>`).join("")}</tr>`;
+    document.getElementById("reportMetricRows").innerHTML = page.map(row => `<tr class="border-t dark:border-slate-700">${row.map(value => `<td class="px-4 py-3">${escapeHtml(String(value ?? ""))}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${details.columns.length}" class="p-6 text-center text-slate-500">No records match your search or filters.</td></tr>`;
+}
+
 function renderAnalytics(){
     const rows = getFilteredHistory(), selectedScholarship = document.getElementById("analyticsScholarship")?.value || "";
     const dark = document.documentElement.classList.contains("dark");
@@ -359,6 +406,8 @@ function renderAnalytics(){
     const years = [...new Set(rows.map(r => r.year))].sort();
     const availments = usageEntries.reduce((sum, [, count]) => sum + count, 0);
     
+    document.querySelectorAll('[data-click="openReportMetric"]').forEach(button => { button.disabled = false; });
+
     // Update Stat Cards
     document.getElementById("reportTotalScholars").textContent = availments;
     document.getElementById("reportApprovalRate").textContent = uniqueStudents.size;

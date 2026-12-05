@@ -74,6 +74,7 @@ function bindRecordControls() {
             cancelViewEdit,
             saveViewEdit,
             dashboardCardNav: (_event, button) => dashboardCardNav(button.dataset.target, button.dataset.filter),
+            openReportMetric: (_event, button) => openReportMetric(button.dataset.metric),
             openCollegeWaivers: (_event, button) => openCollegeWaivers(Number(button.dataset.collegeIndex)),
             closeDashboardChartDetails: () => document.getElementById("dashboardChartDialog")?.close(),
             selectProgramDepartment: (_event, button) => selectProgramDepartment(button.dataset.departmentId),
@@ -99,6 +100,7 @@ function bindRecordControls() {
             renderRenewalQueue,
         },
         input: {
+            renderReportMetric,
             renderRenewalStudentMatches,
             renderActivity, renderScholars, renderScholarshipPicker, renderScholarships,
             renderScholarshipUsageRoster,

@@ -575,6 +575,14 @@ function closeViewModal() {
     modal.classList.remove("flex");
 }
 
+function completedFinalRenewalTerm(student, history, year, semester) {
+    const termKey = (y, sem) => Number(String(y || "").slice(0,4)) * 10 + (sem === "2nd Semester" ? 2 : 1);
+    const target = termKey(year, semester);
+    return [...history, {year:student.period,semester:student.semester,course:student.course}].some(row =>
+        row.semester === "2nd Semester" && /\b4th Year\s*$/i.test(row.course || student.course || "") &&
+        Number(String(row.year || "").slice(0,4)) > 0 && termKey(row.year,row.semester) < target);
+}
+
 function enrolledRenewalIds(form) {
     const yearKey = year => String(year || "").replace(/[^0-9]/g, "");
     const year = yearKey(form.elements.year.value);
@@ -582,7 +590,7 @@ function enrolledRenewalIds(form) {
     const sameTerm = (y, term) => year && yearKey(y) === year && term === semester;
     const ids = new Set();
     for (const s of scholars) {
-        if (["Graduated", "Inactive"].includes(s.enrollmentStatus)) ids.add(s.id);
+        if (["Graduated", "Inactive"].includes(s.enrollmentStatus) || completedFinalRenewalTerm(s, discountHistory.filter(row => row.id === s.id), form.elements.year.value, semester)) ids.add(s.id);
         if (scholarshipNames(s).length && sameTerm(s.period, s.semester)) ids.add(s.id);
     }
     for (const row of discountHistory) if (sameTerm(row.year, row.semester)) ids.add(row.id);
@@ -763,6 +771,7 @@ function renderImportedRenewalReview(form, assigned) {
 }
 
 function addRenewalStudent(button) {
+    if (enrolledRenewalIds(button.form).has(button.dataset.studentId)) return;
     const ids = button.form.elements.namedItem("students");
     const selected = ids.value.split(/\r?\n/).map(id => id.trim()).filter(Boolean);
     if (!selected.includes(button.dataset.studentId)) ids.value = [...selected, button.dataset.studentId].join("\n");

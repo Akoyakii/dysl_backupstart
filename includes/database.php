@@ -998,6 +998,19 @@ function enrollmentRosterProfile(array $student, array $profile): array
     return $next;
 }
 
+function completedFinalRenewalTerm(array $student, array $history, string $year, string $semester): bool
+{
+    $termKey = static fn(string $y, string $s): int => (int) substr($y, 0, 4) * 10 + ($s === '2nd Semester' ? 2 : 1);
+    $target = $termKey($year, $semester);
+    foreach ([...$history, ['year' => $student['period'] ?? '', 'semester' => $student['semester'] ?? '', 'course' => $student['course'] ?? '']] as $row) {
+        if (($row['semester'] ?? '') === '2nd Semester' &&
+            preg_match('/\b4th Year\s*$/i', $row['course'] ?? $student['course'] ?? '') &&
+            (int) substr($row['year'] ?? '', 0, 4) > 0 &&
+            $termKey($row['year'], $row['semester']) < $target) return true;
+    }
+    return false;
+}
+
 function renewVerifiedEnrollment(PDO $db, array $request): array
 {
     if (($request['verified'] ?? null) !== true) throw new InvalidArgumentException('Confirm the official enrollment roster before renewing.');
@@ -1067,6 +1080,10 @@ function renewVerifiedEnrollment(PDO $db, array $request): array
         $student = $students[$id] ?? null;
         if (in_array($student['enrollmentStatus'] ?? '', ['Graduated', 'Inactive'], true)) {
             $result['review'][] = "$id: Reactivate the student profile before renewing.";
+            continue;
+        }
+        if ($student && completedFinalRenewalTerm($student, $historyById[$id] ?? [], $year, $term)) {
+            $result['review'][] = "$id: Fourth-year second semester is complete; renewal into a later term is not allowed.";
             continue;
         }
         $newStudent = !$student;

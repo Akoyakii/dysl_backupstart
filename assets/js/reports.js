@@ -25,7 +25,7 @@ function scholarshipCodeDescription(name) {
 
 function renderDashboardMetrics() {
 
-    const statuses = ["Approved", "Pending", "Not Approved"];
+    const statuses = ["Approved", "Received", "Not Approved"];
     const counts = new Map(statuses.map(status => [status, 0]));
     for (const {status} of scholars) {
         if (counts.has(status)) counts.set(status, counts.get(status) + 1);
@@ -35,7 +35,7 @@ function renderDashboardMetrics() {
     const usage = scholarshipUsageEntries(discountHistory, "").slice(0, 10);
 
     document.getElementById("dashboardStatusSummary").textContent = total
-        ? `${approved} approved, ${pending} pending, ${rejected} not approved` : "No scholar decisions to show.";
+        ? `${approved} approved, ${pending} received, ${rejected} not approved` : "No scholar decisions to show.";
     const chartAvailable = typeof Chart !== "undefined";
     document.getElementById("dashboardUsageSummary").textContent = usage.length
         ? (chartAvailable ? "Top ten programs by recorded scholarship assignments." : usage.map(([name, count]) => `${name} (${count})`).join(", "))

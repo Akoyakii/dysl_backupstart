@@ -131,13 +131,14 @@ function buildSpreadsheetScholarBatch(iterable $rows, array $catalog): array
             array_values(array_unique(array_map('trim', preg_split(str_contains($programs, ';') ? '/;/' : '/[,|]/', $programs))));
         $semester = $get('semester');
         $status = $get('status');
+        if ($status === 'Pending') $status = hasTesOrTdp($names) ? 'Received' : 'Approved';
         try {
             if (isset($seen[$id])) throw new InvalidArgumentException('Duplicate student ID in this file.');
             if (!preg_match('/^(\d{4})\x{2013}(\d{4})$/uD', $year, $years) ||
                 (int) $years[2] !== (int) $years[1] + 1) {
                 throw new InvalidArgumentException('Enter a school year such as 2025-2026.');
             }
-            if (!in_array($semester, SCHOLAR_SEMESTERS, true) || !in_array($status, ['Approved', 'Pending'], true) ||
+            if (!in_array($semester, SCHOLAR_SEMESTERS, true) || !in_array($status, ['Approved', 'Received'], true) ||
                 array_diff($names, $catalog)) {
                 throw new InvalidArgumentException('Choose valid semester, status, and scholarship values from ScholarHub.');
             }

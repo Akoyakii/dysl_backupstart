@@ -228,7 +228,7 @@ async function submitScholar(e) {
         button.textContent = "Saving\u2026";
         try {
             const student = scholars.find(scholar => scholar.id === editId);
-            const status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Pending" : "Approved";
+            const status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Received" : "Approved";
             const payload = {action: "edit-scholar", id: editId, name, scholarship: selected, status};
             await requestRecords(payload,
                 student ? {...student, name, scholarship: selected, status} : undefined);
@@ -253,7 +253,7 @@ async function submitScholar(e) {
     let year = (f.get("year") || "").trim();
     let period = (f.get("period") || "").trim() || form.elements.namedItem("period").defaultValue;
     let semester = (f.get("semester") || "").trim();
-    let status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Pending" : "Approved";
+    let status = selected.some(n => ["TES", "TDP"].includes(n)) ? "Received" : "Approved";
 
     if (!firstName || !lastName || !studentId || !course || !year || !period || !semester || !status) {
         showToast("Please fill in all required fields.");
